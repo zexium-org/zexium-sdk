@@ -1,5 +1,5 @@
 <div align="center">
-    <img src="./assets/icon.svg" alt="" width="128" align="center" />
+    <img src="https://codeberg.org/TeamNeoUtl/neoutl-branding/raw/branch/main/sdk/icon.svg" alt="" width="128" align="center" />
     <h1 align="center">NeoUtl SDK</h1>
 </div>
 
