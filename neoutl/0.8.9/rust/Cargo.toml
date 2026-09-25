@@ -1,6 +1,6 @@
 [package]
 name = "neoutl-sdk"
-version = "0.8.8"
+version = "0.8.9"
 edition = "2024"
 description = "Official all-in-one SDK for NeoUtl plugin development (Objects, Effects, Easing, Expressions, Extensions)"
 license = "GPL-3.0"
