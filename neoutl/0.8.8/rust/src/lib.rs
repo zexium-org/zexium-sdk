@@ -1,4 +1,4 @@
-//! # NeoUtl All-In-One SDK (v0.8.7)
+//! # NeoUtl All-In-One SDK (v0.8.8)
 //!
 //! The official Rust SDK for extending NeoUtl with:
 //! - **Extensions (Super-Mods)**: Custom egui panels, floating windows, timeline transactions, canvas overlays, and file drop handlers.
