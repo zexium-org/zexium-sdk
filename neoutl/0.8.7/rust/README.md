@@ -1,4 +1,4 @@
-# NeoUtl Plugin SDK (Rust) - v0.8.6
+# NeoUtl Plugin SDK (Rust) - v0.8.7
 
 NeoUtl 向けのオールマイティなプラグイン開発用公式 Rust SDK です。
 本 SDK を利用することで、以下のすべての種類の NeoUtl プラグインを高速かつ型安全に作成できます：
@@ -39,7 +39,7 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-neoutl-sdk = { path = "path/to/sdk/neoutl/0.8.6/rust" }
+neoutl-sdk = { path = "path/to/sdk/neoutl/0.8.7/rust" }
 ```
 
 ---
