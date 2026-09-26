@@ -1,19 +1,21 @@
 # NeoUtl Plugin SDK (C / C++) - v0.8.9
 
-C および C++ から NeoUtl の全プラグイン（エフェクト、オブジェクト、イージング、数式エンジン、拡張機能）を開発するための公式 SDK です。
+C および C++ から NeoUtl のエフェクト、オブジェクト、イージングエンジン、数式エンジン、および基本的な共通拡張プラグインを開発するための SDK です。
 C99 標準規格に準拠しており、GCC、Clang、MSVC 等の一般的な C/C++ コンパイラで追加ライブラリなしに共有ライブラリ（`.so` / `.dll`）をビルドできます。
 
 ---
+
+ABI version 2 を使用します。effect/object ABIのmetadata文字列は`neoutl_str_ref_t`（UTF-8 pointer + byte length）で渡します。version 1以前のeffect/object共有ライブラリは読み込まれないため、SDK 0.8.9の現行ヘッダーで再ビルドしてください。entry symbolsは`neoutl_effect_entry_v2`と`neoutl_object_entry_v2`です。
 
 ## 1. ヘッダー構成 (`include/neoutl/`)
 
 - `neoutl.h`: すべてのヘッダーを一度に読み込むマスターヘッダー
 - `neoutl_abi.h`: 共通基本型（文字列参照 `neoutl_str_ref_t`、スライス `neoutl_ffi_slice_t`、パラメータ定義、ROI、ハードウェアアクセラレータ構造体）
 - `neoutl_effect.h`: エフェクトプラグイン用 ABI（WGSL/コンピュート/カスタム描画コールバック、GPUリソース・VRAMキャッシュ契約、ユニフォームパック関数）
-- `neoutl_object.h`: カスタムオブジェクト用 ABI（`neoutl_object_entry`、幾何頂点、レンダーコンテキスト）
+- `neoutl_object.h`: カスタムオブジェクト用 ABI（`neoutl_object_entry_v2`、幾何頂点、レンダーコンテキスト）
 - `neoutl_easing.h`: イージング補間エンジン用 ABI（`neoutl_easing_engine_entry`、キーフレーム補間）
 - `neoutl_expression.h`: 数式評価エンジン用 ABI（`neoutl_expression_engine_entry`）
-- `neoutl_extension.h`: 拡張プラグインおよび AviUtl2 互換構造体（`HOST_APP_TABLE`, `EDIT_HANDLE`, `COMMON_PLUGIN_TABLE` 等）
+- `neoutl_extension.h`: 基本的な共通拡張ABIと AviUtl2 互換構造体。NeoUtl がロードするC拡張は`neoutl_c_extension_entry`で、初期化・終了・Toolsメニューコマンドとホストログ通知を利用できます。ドッキングパネル、ファイルドロップ、Lua登録、タイムライン編集などの高機能拡張はRust SDK側の`neoutl_extension_create`が必要です。
 
 ---
 
@@ -56,7 +58,7 @@ GPUリソース参照、VRAMキャッシュ、コンピュート、カスタム�
 
 - **エフェクトプラグイン**: `NeoUtl/effects/`
 - **オブジェクトプラグイン**: `NeoUtl/objects/`
-- **拡張プラグイン (魔改造 / Common)**: `NeoUtl/extensions/`
+- **基本C拡張プラグイン**: `NeoUtl/plugins/`（`neoutl_c_extension_entry`をエクスポート）
 - **イージングプラグイン**: `NeoUtl/plugins/easing/`
 
 ## ライセンス

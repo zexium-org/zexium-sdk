@@ -68,9 +68,9 @@ impl EffectMetaBuilder {
     }
     pub const fn build(self) -> EffectMeta {
         EffectMeta {
-            id: self.id,
-            name: self.name,
-            category: self.category,
+            id: StrRef::from_str(self.id),
+            name: StrRef::from_str(self.name),
+            category: StrRef::from_str(self.category),
             param_schema: self.schema,
             kind: self.kind,
             author: self.author,
@@ -149,7 +149,7 @@ impl EffectVTableBuilder {
     }
     /// Adds a custom render callback. Host pixel passes use `vs_main` and
     /// `fs_main` with bindings 0/1=input texture/sampler, 2=uniform bytes,
-    /// and 3/4=auxiliary texture/sampler. Resource CPU data is RGBA8.
+    /// and 3/4=auxiliary texture/sampler. Targets may be Named/Temp/Cache RGBA8Unorm or the current Framebuffer; CPU resource data is RGBA8.
     pub const fn custom_render(
         mut self,
         f: unsafe extern "C" fn(*const EffectRenderContext, *const f32, u32) -> u32,
@@ -268,6 +268,8 @@ impl core::ops::Deref for EffectParams<'_> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RenderError {
     Host(u32),
+    InvalidDimensions,
+    InvalidPitch { minimum: u32, provided: u32 },
     BufferTooSmall { required: usize, provided: usize },
     SizeOverflow,
     TooManyResources,
@@ -370,7 +372,7 @@ impl<'a> EffectRenderApi<'a> {
         height: u32,
         pitch: u32,
     ) -> Result<(), RenderError> {
-        validate_buffer_len(buffer.len(), height, pitch)?;
+        validate_buffer_len(buffer.len(), width, height, pitch)?;
         let status = unsafe {
             (self.0.get_resource_data)(resource, buffer.as_mut_ptr(), width, height, pitch)
         };
@@ -389,7 +391,7 @@ impl<'a> EffectRenderApi<'a> {
         height: u32,
         pitch: u32,
     ) -> Result<(), RenderError> {
-        validate_buffer_len(buffer.len(), height, pitch)?;
+        validate_buffer_len(buffer.len(), width, height, pitch)?;
         let status =
             unsafe { (self.0.set_resource_data)(resource, buffer.as_ptr(), width, height, pitch) };
         if status == 0 {
@@ -409,7 +411,17 @@ impl<'a> EffectRenderApi<'a> {
     }
 }
 
-fn validate_buffer_len(len: usize, height: u32, pitch: u32) -> Result<(), RenderError> {
+fn validate_buffer_len(len: usize, width: u32, height: u32, pitch: u32) -> Result<(), RenderError> {
+    if width == 0 || height == 0 {
+        return Err(RenderError::InvalidDimensions);
+    }
+    let minimum_pitch = width.checked_mul(4).ok_or(RenderError::SizeOverflow)?;
+    if pitch < minimum_pitch {
+        return Err(RenderError::InvalidPitch {
+            minimum: minimum_pitch,
+            provided: pitch,
+        });
+    }
     let required = (height as usize)
         .checked_mul(pitch as usize)
         .ok_or(RenderError::SizeOverflow)?;

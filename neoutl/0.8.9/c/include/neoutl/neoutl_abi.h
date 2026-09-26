@@ -11,6 +11,8 @@ extern "C" {
 #endif
 
 /* Export macro */
+#define NEOUTL_ABI_VERSION 2
+
 #if defined(_WIN32) || defined(__CYGWIN__)
   #define NEOUTL_EXPORT __declspec(dllexport)
 #else
@@ -63,6 +65,8 @@ static inline neoutl_str_ref_t neoutl_str_ref_make(const char* s) {
     return ref;
 }
 
+#define NEOUTL_STR_REF_LITERAL(s) { (const uint8_t*)(s), sizeof(s) - 1u }
+
 static inline neoutl_str_ref_t neoutl_str_ref_empty(void) {
     neoutl_str_ref_t ref = { NULL, 0 };
     return ref;
@@ -85,8 +89,8 @@ typedef neoutl_ffi_slice_t neoutl_wgsl_source_t;
 typedef struct {
     float x;
     float y;
-    float width;
-    float height;
+    float w;
+    float h;
 } neoutl_roi_t;
 
 typedef struct {
@@ -101,17 +105,19 @@ typedef struct {
 } neoutl_param_schema_t;
 
 typedef enum {
-    NEOUTL_ACCELERATOR_BACKEND_NONE   = 0,
-    NEOUTL_ACCELERATOR_BACKEND_METAL  = 1,
-    NEOUTL_ACCELERATOR_BACKEND_VULKAN = 2,
-    NEOUTL_ACCELERATOR_BACKEND_DX12   = 3
+    NEOUTL_ACCELERATOR_BACKEND_UNKNOWN = 0,
+    NEOUTL_ACCELERATOR_BACKEND_VULKAN = 1,
+    NEOUTL_ACCELERATOR_BACKEND_METAL  = 2,
+    NEOUTL_ACCELERATOR_BACKEND_DX12   = 3,
+    NEOUTL_ACCELERATOR_BACKEND_CPU    = 4,
+    NEOUTL_ACCELERATOR_BACKEND_MOCK   = 5
 } neoutl_accelerator_backend_t;
 
 #define NEOUTL_ACCELERATOR_HANDLE_CURRENT_VERSION 1
 
 typedef struct {
     uint32_t version;
-    uint32_t backend;
+    uint32_t backend_kind;
     const void* device_ptr;
     const void* queue_ptr;
 } neoutl_accelerator_handle_t;

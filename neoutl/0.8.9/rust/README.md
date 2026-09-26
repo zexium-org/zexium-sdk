@@ -1,5 +1,7 @@
 # NeoUtl Plugin SDK (Rust) - v0.8.9
 
+effect/objectはABI version 2（metadata文字列をpointer + lengthで表現）を使用します。version 1以前の共有ライブラリは読み込まれないため、現行SDKで再ビルドしてください。
+
 NeoUtl 向けのオールマイティなプラグイン開発用公式 Rust SDK です。
 本 SDK を利用することで、以下のすべての種類の NeoUtl プラグインを高速かつ型安全に作成できます：
 

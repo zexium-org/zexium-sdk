@@ -33,8 +33,8 @@ static const neoutl_property_group_t s_groups[] = {
 
 /* Object Metadata */
 static const neoutl_object_meta_t s_meta = {
-    /* stable_id: */       "c_sample.object.box",
-    /* name: */            "C Sample Box",
+    /* stable_id: */       NEOUTL_STR_REF_LITERAL("c_sample.object.box"),
+    /* name: */            NEOUTL_STR_REF_LITERAL("C Sample Box"),
     /* dimensionality: */  NEOUTL_DIMENSIONALITY_2D,
     /* property_groups: */ { s_groups, sizeof(s_groups) / sizeof(s_groups[0]) }
 };
@@ -88,6 +88,6 @@ static const neoutl_object_vtable_t s_vtable = {
 };
 
 /* Exported entry point */
-NEOUTL_EXPORT const neoutl_object_vtable_t* neoutl_object_entry(void) {
+NEOUTL_EXPORT const neoutl_object_vtable_t* neoutl_object_entry_v2(void) {
     return &s_vtable;
 }

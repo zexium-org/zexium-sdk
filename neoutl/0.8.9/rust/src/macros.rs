@@ -26,7 +26,7 @@ macro_rules! export_extension {
     };
 }
 
-/// Exports an Effect plugin entry point (`neoutl_effect_entry`).
+/// Exports an Effect plugin entry point (`neoutl_effect_entry_v2`).
 ///
 /// # Example
 /// ```rust,ignore
@@ -36,13 +36,13 @@ macro_rules! export_extension {
 macro_rules! export_effect {
     ($vtable_getter:path) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn neoutl_effect_entry() -> *const $crate::effect::EffectVTable {
+        pub unsafe extern "C" fn neoutl_effect_entry_v2() -> *const $crate::effect::EffectVTable {
             $vtable_getter()
         }
     };
 }
 
-/// Exports an Object plugin entry point (`neoutl_object_entry`).
+/// Exports an Object plugin entry point (`neoutl_object_entry_v2`).
 ///
 /// # Example
 /// ```rust,ignore
@@ -52,7 +52,7 @@ macro_rules! export_effect {
 macro_rules! export_object {
     ($vtable_getter:path) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn neoutl_object_entry() -> *const $crate::object::ObjectVTable {
+        pub unsafe extern "C" fn neoutl_object_entry_v2() -> *const $crate::object::ObjectVTable {
             $vtable_getter()
         }
     };

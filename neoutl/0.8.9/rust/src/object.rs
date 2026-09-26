@@ -33,8 +33,8 @@ impl ObjectMetaBuilder {
     }
     pub const fn build(self) -> ObjectMeta {
         ObjectMeta {
-            stable_id: self.stable_id,
-            name: self.name,
+            stable_id: StrRef::from_str(self.stable_id),
+            name: StrRef::from_str(self.name),
             dimensionality: self.dimensionality,
             property_groups: self.groups,
         }

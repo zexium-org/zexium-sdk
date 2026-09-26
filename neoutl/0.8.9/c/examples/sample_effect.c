@@ -26,9 +26,9 @@ static const neoutl_effect_param_schema_t s_params[] = {
 
 /* Effect Metadata */
 static const neoutl_effect_meta_t s_meta = {
-    /* id: */                     "c_sample_invert",
-    /* name: */                   "C Sample Invert",
-    /* category: */               "Color",
+    /* id: */                     NEOUTL_STR_REF_LITERAL("c_sample_invert"),
+    /* name: */                   NEOUTL_STR_REF_LITERAL("C Sample Invert"),
+    /* category: */               NEOUTL_STR_REF_LITERAL("Color"),
     /* param_schema: */           { s_params, sizeof(s_params) / sizeof(s_params[0]) },
     /* kind: */                   NEOUTL_EFFECT_IMAGE,
     /* author: */                 { (const uint8_t*)"NeoUtl C SDK", 15 },
@@ -40,16 +40,21 @@ static const neoutl_effect_meta_t s_meta = {
 
 /* Embedded WGSL Fragment Shader */
 static const char s_wgsl[] =
-    "struct Uniforms {\n"
-    "    factor: f32,\n"
-    "};\n"
-    "@group(0) @binding(0) var<uniform> u: Uniforms;\n"
-    "@group(0) @binding(1) var t_diffuse: texture_2d<f32>;\n"
-    "@group(0) @binding(2) var s_diffuse: sampler;\n"
+    "struct VOut { @builtin(position) position: vec4<f32>, @location(0) uv: vec2<f32>, };\n"
+    "struct Uniforms { factor: f32, };\n"
+    "@group(0) @binding(0) var t_diffuse: texture_2d<f32>;\n"
+    "@group(0) @binding(1) var s_diffuse: sampler;\n"
+    "@group(0) @binding(2) var<uniform> u: Uniforms;\n"
+    "@group(0) @binding(3) var t_aux: texture_2d<f32>;\n"
+    "@group(0) @binding(4) var s_aux: sampler;\n"
+    "@vertex fn vs_main(@builtin(vertex_index) i: u32) -> VOut {\n"
+    "    var out: VOut; let p = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));\n"
+    "    out.position = vec4<f32>(p * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0), 0.0, 1.0); out.uv = p; return out;\n"
+    "}\n"
     "\n"
     "@fragment\n"
-    "fn fs_main(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {\n"
-    "    let color = textureSample(t_diffuse, s_diffuse, uv);\n"
+    "fn fs_main(in: VOut) -> @location(0) vec4<f32> {\n"
+    "    let color = textureSample(t_diffuse, s_diffuse, in.uv);\n"
     "    let inverted = vec3<f32>(1.0 - color.r, 1.0 - color.g, 1.0 - color.b);\n"
     "    return vec4<f32>(mix(color.rgb, inverted, u.factor), color.a);\n"
     "}\n";
@@ -93,6 +98,6 @@ static const neoutl_effect_vtable_t s_vtable = {
 };
 
 /* Exported entry point */
-NEOUTL_EXPORT const neoutl_effect_vtable_t* neoutl_effect_entry(void) {
+NEOUTL_EXPORT const neoutl_effect_vtable_t* neoutl_effect_entry_v2(void) {
     return &s_vtable;
 }

@@ -10,9 +10,9 @@ extern "C" {
 typedef neoutl_param_schema_t neoutl_effect_param_schema_t;
 
 typedef struct {
-    const char* id;
-    const char* name;
-    const char* category;
+    neoutl_str_ref_t id;
+    neoutl_str_ref_t name;
+    neoutl_str_ref_t category;
     neoutl_ffi_slice_t param_schema; /* slice of neoutl_effect_param_schema_t */
     uint8_t kind; /* neoutl_effect_kind_t */
     neoutl_str_ref_t author;
@@ -63,7 +63,7 @@ typedef struct {
     uint32_t (*setup_accelerator)(const neoutl_accelerator_handle_t* accelerator);
 } neoutl_effect_vtable_t;
 
-#define NEOUTL_EFFECT_ENTRY_SYMBOL "neoutl_effect_entry"
+#define NEOUTL_EFFECT_ENTRY_SYMBOL "neoutl_effect_entry_v2"
 typedef const neoutl_effect_vtable_t* (*neoutl_effect_entry_fn)(void);
 
 static inline uint32_t neoutl_uniform_size_std(uint32_t count) {
@@ -79,7 +79,7 @@ static inline void neoutl_pack_uniform_std(const float* params, uint32_t count, 
 }
 
 /* Prototype for plugin implementation */
-NEOUTL_EXPORT const neoutl_effect_vtable_t* neoutl_effect_entry(void);
+NEOUTL_EXPORT const neoutl_effect_vtable_t* neoutl_effect_entry_v2(void);
 
 #ifdef __cplusplus
 }

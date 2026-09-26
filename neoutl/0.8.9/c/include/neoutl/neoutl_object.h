@@ -16,8 +16,8 @@ typedef struct {
 } neoutl_property_group_t;
 
 typedef struct {
-    const char* stable_id;
-    const char* name;
+    neoutl_str_ref_t stable_id;
+    neoutl_str_ref_t name;
     uint8_t dimensionality; /* neoutl_dimensionality_t */
     neoutl_ffi_slice_t property_groups; /* slice of neoutl_property_group_t */
 } neoutl_object_meta_t;
@@ -43,11 +43,11 @@ typedef struct {
     uint32_t (*setup_accelerator)(const neoutl_accelerator_handle_t* accelerator);
 } neoutl_object_vtable_t;
 
-#define NEOUTL_OBJECT_ENTRY_SYMBOL "neoutl_object_entry"
+#define NEOUTL_OBJECT_ENTRY_SYMBOL "neoutl_object_entry_v2"
 typedef const neoutl_object_vtable_t* (*neoutl_object_entry_fn)(void);
 
 /* Prototype for plugin implementation */
-NEOUTL_EXPORT const neoutl_object_vtable_t* neoutl_object_entry(void);
+NEOUTL_EXPORT const neoutl_object_vtable_t* neoutl_object_entry_v2(void);
 
 #ifdef __cplusplus
 }
