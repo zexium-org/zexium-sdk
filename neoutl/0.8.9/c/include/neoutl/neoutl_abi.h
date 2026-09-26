@@ -33,7 +33,11 @@ typedef enum {
     NEOUTL_PARAM_TRACK      = 6,
     NEOUTL_PARAM_SEPARATOR  = 7,
     NEOUTL_PARAM_GROUP      = 8,
-    NEOUTL_PARAM_FOLDER     = 9
+    NEOUTL_PARAM_FOLDER     = 9,
+    NEOUTL_PARAM_BUTTON     = 10,
+    NEOUTL_PARAM_CHECK_SECTION = 11,
+    NEOUTL_PARAM_DATA       = 12,
+    NEOUTL_PARAM_TRACK_GROUP = 13
 } neoutl_param_kind_t;
 
 typedef enum {
@@ -115,7 +119,99 @@ typedef struct {
 typedef struct {
     neoutl_str_ref_t key;
     float value;
+    uint8_t is_user_action;
 } neoutl_property_writeback_t;
+
+typedef enum {
+    NEOUTL_RESOURCE_OBJECT = 0,
+    NEOUTL_RESOURCE_NAMED = 1,
+    NEOUTL_RESOURCE_FRAMEBUFFER = 2,
+    NEOUTL_RESOURCE_TEMP_BUFFER = 3,
+    NEOUTL_RESOURCE_CACHE = 4,
+    NEOUTL_RESOURCE_IMAGE = 5,
+    NEOUTL_RESOURCE_RANDOM = 6
+} neoutl_resource_kind_t;
+
+typedef struct {
+    uint8_t kind; /* neoutl_resource_kind_t */
+    neoutl_str_ref_t name;
+} neoutl_resource_ref_t;
+
+typedef enum {
+    NEOUTL_SHADER_VERTEX = 0,
+    NEOUTL_SHADER_FRAGMENT = 1,
+    NEOUTL_SHADER_COMPUTE = 2
+} neoutl_shader_stage_t;
+
+static inline neoutl_resource_ref_t neoutl_resource_ref_make(uint8_t kind, neoutl_str_ref_t name) {
+    neoutl_resource_ref_t ref = { kind, name };
+    return ref;
+}
+static inline neoutl_resource_ref_t neoutl_resource_object(void) {
+    return neoutl_resource_ref_make(NEOUTL_RESOURCE_OBJECT, neoutl_str_ref_empty());
+}
+static inline neoutl_resource_ref_t neoutl_resource_named(const char* name) {
+    return neoutl_resource_ref_make(NEOUTL_RESOURCE_NAMED, neoutl_str_ref_make(name));
+}
+static inline neoutl_resource_ref_t neoutl_resource_framebuffer(void) {
+    return neoutl_resource_ref_make(NEOUTL_RESOURCE_FRAMEBUFFER, neoutl_str_ref_empty());
+}
+static inline neoutl_resource_ref_t neoutl_resource_temp_buffer(void) {
+    return neoutl_resource_ref_make(NEOUTL_RESOURCE_TEMP_BUFFER, neoutl_str_ref_empty());
+}
+static inline neoutl_resource_ref_t neoutl_resource_cache(const char* name) {
+    return neoutl_resource_ref_make(NEOUTL_RESOURCE_CACHE, neoutl_str_ref_make(name));
+}
+static inline neoutl_resource_ref_t neoutl_resource_image(const char* path) {
+    return neoutl_resource_ref_make(NEOUTL_RESOURCE_IMAGE, neoutl_str_ref_make(path));
+}
+static inline neoutl_resource_ref_t neoutl_resource_random(void) {
+    return neoutl_resource_ref_make(NEOUTL_RESOURCE_RANDOM, neoutl_str_ref_empty());
+}
+
+typedef struct {
+    uint32_t group_count_x;
+    uint32_t group_count_y;
+    uint32_t group_count_z;
+} neoutl_compute_dispatch_t;
+
+typedef struct {
+    neoutl_resource_ref_t resource;
+    uint32_t width;
+    uint32_t height;
+    uint8_t valid;
+} neoutl_cache_image_ref_t;
+
+typedef struct {
+    neoutl_cache_image_ref_t (*get_image)(const void* identifier, neoutl_str_ref_t name);
+    neoutl_cache_image_ref_t (*create_image)(const void* identifier, neoutl_str_ref_t name,
+        uint32_t width, uint32_t height);
+    void (*clear_image)(const void* identifier, neoutl_str_ref_t name);
+} neoutl_cache_handle_t;
+
+static inline neoutl_cache_image_ref_t neoutl_cache_get_image(
+    const neoutl_cache_handle_t* cache, const void* identifier, const char* name) {
+    if (!cache || !cache->get_image) {
+        neoutl_cache_image_ref_t empty = { neoutl_resource_cache(NULL), 0, 0, 0 };
+        return empty;
+    }
+    return cache->get_image(identifier, neoutl_str_ref_make(name));
+}
+static inline neoutl_cache_image_ref_t neoutl_cache_create_image(
+    const neoutl_cache_handle_t* cache, const void* identifier, const char* name,
+    uint32_t width, uint32_t height) {
+    if (!cache || !cache->create_image) {
+        neoutl_cache_image_ref_t empty = { neoutl_resource_cache(NULL), 0, 0, 0 };
+        return empty;
+    }
+    return cache->create_image(identifier, neoutl_str_ref_make(name), width, height);
+}
+static inline void neoutl_cache_clear_image(
+    const neoutl_cache_handle_t* cache, const void* identifier, const char* name) {
+    if (cache && cache->clear_image) {
+        cache->clear_image(identifier, neoutl_str_ref_make(name));
+    }
+}
 
 #ifdef __cplusplus
 }

@@ -1,15 +1,23 @@
 //! Commonly used types, traits, and macros across all NeoUtl plugin kinds.
 
 pub use crate::abi::{
-    AcceleratorBackend, AcceleratorHandle, Dimensionality, EffectKind, FfiSlice, ParamKind,
-    ParamSchema, Roi, StrRef, WgslSource, empty_str_ref, ffi_slice, str_ref,
+    AcceleratorBackend, AcceleratorHandle, CacheHandle, CacheImageRef, ComputeDispatch,
+    Dimensionality, EffectKind, FfiSlice, ParamKind, ParamSchema, PropertyWriteback, ResourceKind,
+    ResourceRef, Roi, ShaderStage, StrRef, WgslSource, bool_param, check_section_param,
+    color_param, empty_str_ref, enum_param, ffi_slice, float_param, param_schema, path_param,
+    str_ref, text_param,
 };
 
 pub use crate::effect::{
-    EffectMeta, EffectParamSchema, EffectVTable, pack_uniform_std, uniform_size_std,
+    EffectCache, EffectMeta, EffectMetaBuilder, EffectParamSchema, EffectParams, EffectRenderApi,
+    EffectRenderContext, EffectVTable, EffectVTableBuilder, RenderError, pack_uniform_std,
+    uniform_size_std,
 };
 
-pub use crate::object::{ObjectMeta, ObjectVTable, PropertyGroup, RenderContext};
+pub use crate::object::{
+    ObjectMeta, ObjectMetaBuilder, ObjectRenderContext, ObjectVTable, ObjectVTableBuilder,
+    PropertyGroup, RenderContext, property_group,
+};
 
 pub use crate::easing::{EasingEngineMeta, EasingEngineVTable, KeyframeC};
 
@@ -24,4 +32,6 @@ pub use crate::extension::{
     ProjectStorage, TimelineOverlayContext,
 };
 
-pub use crate::{export_easing, export_effect, export_expression, export_extension, export_object};
+pub use crate::{
+    enum_options, export_easing, export_effect, export_expression, export_extension, export_object,
+};

@@ -13,14 +13,14 @@
 #[macro_export]
 macro_rules! export_extension {
     ($plugin_ty:ty) => {
-        #[no_mangle]
-        pub extern "C" fn neoutl_extension_create() -> Box<dyn $crate::extension::ExtensionPlugin> {
+        #[unsafe(no_mangle)]
+        pub fn neoutl_extension_create() -> Box<dyn $crate::extension::ExtensionPlugin> {
             Box::new(<$plugin_ty as ::std::default::Default>::default())
         }
     };
     (new: $constructor:expr) => {
-        #[no_mangle]
-        pub extern "C" fn neoutl_extension_create() -> Box<dyn $crate::extension::ExtensionPlugin> {
+        #[unsafe(no_mangle)]
+        pub fn neoutl_extension_create() -> Box<dyn $crate::extension::ExtensionPlugin> {
             Box::new($constructor)
         }
     };
@@ -35,7 +35,7 @@ macro_rules! export_extension {
 #[macro_export]
 macro_rules! export_effect {
     ($vtable_getter:path) => {
-        #[no_mangle]
+        #[unsafe(no_mangle)]
         pub unsafe extern "C" fn neoutl_effect_entry() -> *const $crate::effect::EffectVTable {
             $vtable_getter()
         }
@@ -51,7 +51,7 @@ macro_rules! export_effect {
 #[macro_export]
 macro_rules! export_object {
     ($vtable_getter:path) => {
-        #[no_mangle]
+        #[unsafe(no_mangle)]
         pub unsafe extern "C" fn neoutl_object_entry() -> *const $crate::object::ObjectVTable {
             $vtable_getter()
         }
@@ -67,7 +67,7 @@ macro_rules! export_object {
 #[macro_export]
 macro_rules! export_easing {
     ($vtable_getter:path) => {
-        #[no_mangle]
+        #[unsafe(no_mangle)]
         pub unsafe extern "C" fn neoutl_easing_engine_entry()
         -> *const $crate::easing::EasingEngineVTable {
             $vtable_getter()
@@ -84,7 +84,7 @@ macro_rules! export_easing {
 #[macro_export]
 macro_rules! export_expression {
     ($vtable_getter:path) => {
-        #[no_mangle]
+        #[unsafe(no_mangle)]
         pub unsafe extern "C" fn neoutl_expression_engine_entry()
         -> *const $crate::expression::ExpressionEngineVTable {
             $vtable_getter()

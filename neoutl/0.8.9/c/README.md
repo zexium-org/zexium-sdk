@@ -9,7 +9,7 @@ C99 標準規格に準拠しており、GCC、Clang、MSVC 等の一般的な C/
 
 - `neoutl.h`: すべてのヘッダーを一度に読み込むマスターヘッダー
 - `neoutl_abi.h`: 共通基本型（文字列参照 `neoutl_str_ref_t`、スライス `neoutl_ffi_slice_t`、パラメータ定義、ROI、ハードウェアアクセラレータ構造体）
-- `neoutl_effect.h`: エフェクトプラグイン用 ABI（`neoutl_effect_entry`、WGSL シェーダー連携、ユニフォームパック関数）
+- `neoutl_effect.h`: エフェクトプラグイン用 ABI（WGSL/コンピュート/カスタム描画コールバック、GPUリソース・VRAMキャッシュ契約、ユニフォームパック関数）
 - `neoutl_object.h`: カスタムオブジェクト用 ABI（`neoutl_object_entry`、幾何頂点、レンダーコンテキスト）
 - `neoutl_easing.h`: イージング補間エンジン用 ABI（`neoutl_easing_engine_entry`、キーフレーム補間）
 - `neoutl_expression.h`: 数式評価エンジン用 ABI（`neoutl_expression_engine_entry`）
@@ -46,7 +46,11 @@ cmake --build .
 
 ---
 
-## 3. NeoUtl へのプラグイン配置
+## 3. エフェクトABIの状態
+
+GPUリソース参照、VRAMキャッシュ、コンピュート、カスタム描画、ROI、フレーム要否、音声処理、プロパティ通知はホスト実行経路に接続されています。ROIは画像effect passのfragment領域に反映され、オブジェクトの`render`は標準描画後の追加描画として通常・動画・画像・テキスト経路で呼び出されます。
+
+## 4. NeoUtl へのプラグイン配置
 
 ビルドされた共有ライブラリ（`.so` または `.dll`）を NeoUtl の各フォルダに配置します：
 

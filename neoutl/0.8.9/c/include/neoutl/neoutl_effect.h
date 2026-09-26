@@ -23,30 +23,40 @@ typedef struct {
 } neoutl_effect_meta_t;
 
 typedef struct {
+    const neoutl_cache_handle_t* cache;
+    const void* cache_identifier;
+    uint32_t (*exec_pixelshader)(const uint8_t* data, size_t data_len,
+        neoutl_resource_ref_t target, const neoutl_resource_ref_t* resources,
+        uint32_t resource_count, const uint8_t* constant, size_t constant_len);
+    uint32_t (*exec_computeshader)(const uint8_t* data, size_t data_len,
+        const neoutl_resource_ref_t* targets, uint32_t target_count,
+        const neoutl_resource_ref_t* resources, uint32_t resource_count,
+        const uint8_t* constant, size_t constant_len, neoutl_compute_dispatch_t dispatch);
+    uint32_t (*get_resource_size)(neoutl_resource_ref_t resource, uint32_t* width, uint32_t* height);
+    uint32_t (*get_resource_data)(neoutl_resource_ref_t resource, uint8_t* buffer,
+        uint32_t width, uint32_t height, uint32_t pitch);
+    uint32_t (*set_resource_data)(neoutl_resource_ref_t resource, const uint8_t* buffer,
+        uint32_t width, uint32_t height, uint32_t pitch);
+    uint32_t (*release_resource)(neoutl_resource_ref_t resource);
+} neoutl_effect_render_context_t;
+
+typedef struct {
     const neoutl_effect_meta_t* (*meta)(void);
     neoutl_wgsl_source_t (*wgsl)(void);
     uint32_t (*uniform_size)(void);
     void (*pack_uniform)(const float* params_ptr, uint32_t count, uint8_t* out_ptr);
     uint32_t (*requires_texture_param)(void);
-
-    neoutl_roi_t (*calc_roi)(
-        neoutl_roi_t base,
-        const float* params_ptr,
-        uint32_t count,
-        int64_t layer_time_us,
-        float downsample_x,
-        float downsample_y
-    );
-
+    neoutl_wgsl_source_t (*vertex_wgsl)(void);
+    neoutl_wgsl_source_t (*compute_wgsl)(void);
+    neoutl_compute_dispatch_t (*compute_dispatch)(const float* params_ptr, uint32_t count,
+        uint32_t width, uint32_t height);
+    uint32_t (*custom_render)(const neoutl_effect_render_context_t* ctx,
+        const float* params_ptr, uint32_t count);
+    neoutl_roi_t (*calc_roi)(neoutl_roi_t base, const float* params_ptr, uint32_t count,
+        int64_t layer_time_us, float downsample_x, float downsample_y);
     uint32_t (*is_need_render_frame)(const float* params_ptr, uint32_t count, int64_t layer_time_us);
-
-    uint32_t (*process_audio)(
-        float* samples_ptr,
-        uint32_t sample_count,
-        const float* params_ptr,
-        uint32_t param_count
-    );
-
+    uint32_t (*process_audio)(float* samples_ptr, uint32_t sample_count,
+        const float* params_ptr, uint32_t param_count);
     void (*on_property_edited)(const float* params_ptr, uint32_t count);
     void (*on_property_restored)(const float* params_ptr, uint32_t count);
     uint32_t (*poll_writeback)(neoutl_property_writeback_t* out_ptr, uint32_t out_cap);

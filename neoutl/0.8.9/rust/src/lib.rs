@@ -53,30 +53,12 @@
 //! use std::sync::OnceLock;
 //!
 //! static PARAM_SCHEMA: &[EffectParamSchema] = &[
-//!     EffectParamSchema {
-//!         key: str_ref("intensity"),
-//!         label: str_ref("強度"),
-//!         kind: ParamKind::Float,
-//!         min: 0.0,
-//!         max: 1.0,
-//!         step: 0.01,
-//!         default_float: 0.5,
-//!         enum_options: empty_str_ref(),
-//!     },
+//!     float_param("intensity", "強度", 0.0, 1.0, 0.01, 0.5),
 //! ];
 //!
-//! static META: EffectMeta = EffectMeta {
-//!     id: "my_effect",
-//!     name: "My Custom Effect",
-//!     category: "Filter",
-//!     param_schema: ffi_slice(PARAM_SCHEMA),
-//!     kind: EffectKind::Image,
-//!     author: str_ref("Author"),
-//!     description: empty_str_ref(),
-//!     uuid: str_ref("com.example.my_effect"),
-//!     is_dummy: 0,
-//!     use_composition_camera: 0,
-//! };
+//! static META: EffectMeta = EffectMetaBuilder::new(
+//!     "my_effect", "My Custom Effect", "Filter", PARAM_SCHEMA, EffectKind::Image,
+//! ).author("Author").uuid("com.example.my_effect").build();
 //!
 //! static WGSL: &[u8] = b"/* WGSL Shader code */";
 //! static VTABLE: OnceLock<EffectVTable> = OnceLock::new();
@@ -89,20 +71,7 @@
 //! }
 //!
 //! pub fn get_vtable() -> *const EffectVTable {
-//!     VTABLE.get_or_init(|| EffectVTable {
-//!         meta,
-//!         wgsl,
-//!         uniform_size,
-//!         pack_uniform,
-//!         requires_texture_param: None,
-//!         calc_roi: None,
-//!         is_need_render_frame: None,
-//!         process_audio: None,
-//!         on_property_edited: None,
-//!         on_property_restored: None,
-//!         poll_writeback: None,
-//!         setup_accelerator: None,
-//!     })
+//!     VTABLE.get_or_init(|| EffectVTableBuilder::new(meta, wgsl, uniform_size, pack_uniform).build())
 //! }
 //!
 //! neoutl_sdk::export_effect!(get_vtable);
