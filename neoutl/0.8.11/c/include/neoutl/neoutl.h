@@ -1,6 +1,6 @@
 /**
  * @file neoutl.h
- * @brief Official NeoUtl C SDK - Master Header (v0.8.9)
+ * @brief Official NeoUtl C SDK - Master Header (v0.8.11)
  *
  * Provides all ABI definitions for authoring:
  * - Video & Audio Effects (neoutl_effect.h)
@@ -22,7 +22,7 @@
 
 #define NEOUTL_SDK_VERSION_MAJOR 0
 #define NEOUTL_SDK_VERSION_MINOR 8
-#define NEOUTL_SDK_VERSION_PATCH 9
-#define NEOUTL_SDK_VERSION_STRING "0.8.9"
+#define NEOUTL_SDK_VERSION_PATCH 11
+#define NEOUTL_SDK_VERSION_STRING "0.8.11"
 
 #endif /* NEOUTL_H */

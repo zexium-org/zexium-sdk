@@ -1,4 +1,4 @@
-# NeoUtl Plugin SDK for C/C++ — v0.8.10
+# NeoUtl Plugin SDK for C/C++ — v0.8.11
 
 C99ヘッダーでNeoUtlのeffect、object、easing engine、expression engine、および基本的なCommon extensionを実装します。C++からは`extern "C"`を含むヘッダーをそのまま利用できます。
 
@@ -41,7 +41,7 @@ cc -std=c99 -O2 -Wall -Wextra -fPIC -Iinclude -shared \
 | Effect | `neoutl_effect_entry_v2` / `NEOUTL_EFFECT_ENTRY_SYMBOL` | `effects/`（実行ファイル基準） |
 | Object | `neoutl_object_entry_v2` / `NEOUTL_OBJECT_ENTRY_SYMBOL` | `objects/`（実行ファイル基準） |
 | Easing engine | `neoutl_easing_engine_entry` / `NEOUTL_EASING_ENGINE_ENTRY_SYMBOL` | `easings/`（実行ファイル基準。現在evaluate callbackのみ使用） |
-| Expression engine | `neoutl_expression_engine_entry` / `NEOUTL_EXPRESSION_ENGINE_ENTRY_SYMBOL` | v0.8.10では外部ライブラリの探索経路なし |
+| Expression engine | `neoutl_expression_engine_entry` / `NEOUTL_EXPRESSION_ENGINE_ENTRY_SYMBOL` | v0.8.11では外部ライブラリの探索経路なし |
 | C Common extension | `neoutl_c_extension_entry` | `plugins/`（起動時作業ディレクトリ基準） |
 
 ネイティブeffect/object/easing loaderは`.so`, `.dylib`, `.dll`を探索対象とします。C extension loaderは現在`.so`, `.dll`, `.dylib`, `.aux2`を探索対象とします。effect/object/easingディレクトリは実行ファイル基準です（macOSではapp Resourcesを使う場合があります）。extensionの`plugins/`はホスト起動時の作業ディレクトリからの相対パスです。
@@ -136,11 +136,11 @@ Object WGSLのentry pointは`vs_main`, `fs_main`です。group 0 binding 0はuni
 
 ## 7. Easing engine ABI
 
-`neoutl_easing_engine_vtable_t`はmetadata、evaluate、editor、serialize、deserialize、対応するfree callbackを必須とします。v0.8.10は外部easingライブラリをロードし、現在はその`evaluate` callbackのみを呼び出します。editor/serialization/free fieldは宣言されていますが、ホストの編集・永続化経路には接続されていません。`neoutl_keyframe_t`はframe、value、opaqueなpayload pointer/lengthを含みます。`evaluate(keyframes,count,frame,fallback)`は補間された値を返します。editor完了はCANCELまたはSUCCESSを報告し、置換用keyframe配列を返します。host integrationがこれらのcallbackを呼び出す場合、plugin側が生成した配列/bytesを`free_keyframes`と`free_bytes`でそれぞれ解放する必要があります。確保と解放は同一allocator系列を使用し、keyframeデータ使用中はpayloadの所有権・寿命を有効に保ってください。
+`neoutl_easing_engine_vtable_t`はmetadata、evaluate、editor、serialize、deserialize、対応するfree callbackを必須とします。v0.8.11は外部easingライブラリをロードし、現在はその`evaluate` callbackのみを呼び出します。editor/serialization/free fieldは宣言されていますが、ホストの編集・永続化経路には接続されていません。`neoutl_keyframe_t`はframe、value、opaqueなpayload pointer/lengthを含みます。`evaluate(keyframes,count,frame,fallback)`は補間された値を返します。editor完了はCANCELまたはSUCCESSを報告し、置換用keyframe配列を返します。host integrationがこれらのcallbackを呼び出す場合、plugin側が生成した配列/bytesを`free_keyframes`と`free_bytes`でそれぞれ解放する必要があります。確保と解放は同一allocator系列を使用し、keyframeデータ使用中はpayloadの所有権・寿命を有効に保ってください。
 
 ## 8. Expression engine ABI
 
-ABIはSDKで宣言されていますが、NeoUtl v0.8.10には外部expressionライブラリの探索・登録経路がありません。ホストは現在、組み込みのexpression評価器を使用します。
+ABIはSDKで宣言されていますが、NeoUtl v0.8.11には外部expressionライブラリの探索・登録経路がありません。ホストは現在、組み込みのexpression評価器を使用します。
 
 `neoutl_expression_engine_vtable_t`はmetadata、host binding、compile、evaluate、releaseを供給します。`compile`はUTF-8のStrRefを受け取り、opaqueな`uint64_t` handleを返します。`evaluate`はそのhandleと`{object_id, frame, time_seconds, current_value}`を受け取ります。`release`はhandleに対応するplugin側状態を解放します。hostテーブルはproperty値、time、frame、fps、object layerを問い合わせできます。無効なhandleやcompile失敗の扱いはplugin内で一貫した実装が必要です。このABIは別途のerror結果型を提供しません。
 

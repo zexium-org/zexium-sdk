@@ -1,8 +1,8 @@
-# NeoUtl Plugin SDK for Rust — v0.8.9
+# NeoUtl Plugin SDK for Rust — v0.8.11
 
-RustからNeoUtlのネイティブエフェクト、オブジェクト、イージングエンジン、数式エンジン、拡張プラグインを実装するSDKです。この文書は crate `neoutl-sdk` が公開するAPIと、NeoUtl v0.8.9ホストが現在実装するABI契約を説明します。
+RustからNeoUtlのネイティブエフェクト、オブジェクト、イージングエンジン、数式エンジン、拡張プラグインを実装するSDKです。この文書は crate `neoutl-sdk` が公開するAPIと、NeoUtl v0.8.11ホストが現在実装するABI契約を説明します。
 
-> effect/objectはABI v2です。metadata文字列はUTF-8のpointer + byte length (`StrRef`) です。v1以前のeffect/object共有ライブラリと互換性はありません。旧プラグインはv0.8.9 SDKで再ビルドしてください。
+> effect/objectはABI v2です。metadata文字列はUTF-8のpointer + byte length (`StrRef`) です。v1以前のeffect/object共有ライブラリと互換性はありません。旧プラグインはv0.8.11 SDKで再ビルドしてください。
 
 ## 1. 対応範囲
 
@@ -30,7 +30,7 @@ edition = "2024"
 crate-type = ["cdylib"]
 
 [dependencies]
-neoutl-sdk = { path = "../NeoUtl/sdk/neoutl/0.8.9/rust" }
+neoutl-sdk = { path = "../NeoUtl/sdk/neoutl/0.8.11/rust" }
 ```
 
 `neoutl-sdk`のpreludeは共通ABI型、各種builder、拡張trait、export macroを公開します。
@@ -169,7 +169,7 @@ Rust extensionは`ExtensionPlugin: Send + Sync`を実装して`export_extension!
 - **EditSession**: `ExtensionContext.edit_session`がSomeの時のみ利用できます。ProjectInfo、cursor/selection、object/effect/property query、create/move/resize/delete/duplicate object、effect追加/削除/enable、parameter更新、scene作成/切替を提供します。変更APIは`Result`を返すため、無視せず失敗を処理してください。セッションがないイベントでtimeline変更を行う前提にしないでください。
 - **ProjectStorage**: string/JSON/bytesをkey-valueで保持します。project保存に含める用途です。機密情報・大容量素材の格納場所ではありません。
 - **File drop**: FileDropDescriptorで拡張子を登録します。`on_file_drop(path,layer,frame,ctx)`のtrueはpluginが処理を引き受けたことを示します。
-- **Event/toast**: `on_event`でhostからdispatchされたproject/frame/scene/selection/object/file-drop/custom eventを受けます。`broadcast_event(name,json)`はExtensionContext内のoutgoing queueにcustom eventを追加しますが、v0.8.9 managerはこのqueueを他pluginへdispatchしていません。plugin間broadcastとしてはまだ利用できません。`show_toast`はExtensionManagerの通知文字列queueへ追加しますが、v0.8.9ではGUI toast表示側のconsumerがありません。画面通知としては利用できません。
+- **Event/toast**: `on_event`でhostからdispatchされたproject/frame/scene/selection/object/file-drop/custom eventを受けます。`broadcast_event(name,json)`はExtensionContext内のoutgoing queueにcustom eventを追加しますが、v0.8.11 managerはこのqueueを他pluginへdispatchしていません。plugin間broadcastとしてはまだ利用できません。`show_toast`はExtensionManagerの通知文字列queueへ追加しますが、v0.8.11ではGUI toast表示側のconsumerがありません。画面通知としては利用できません。
 - **Preview overlay**: `PreviewOverlayContext.painter`でegui描画し、`scene_to_screen_pos` / `screen_to_scene_pos`でscene座標を変換します。
 - **Timeline overlay**: painter、可視frame、frame-to-x/layer-to-y変換、selection等を使います。
 - **Lua関数**: `register_script_function`で一意な関数名を登録します。引数は`ScriptArgs`、値型はNil/Boolean/Integer/Number/String、戻り値は複数`ScriptValue`またはerror文字列です。整数と数値のaccessor間では変換されます。
@@ -178,7 +178,7 @@ ExtensionContextはcallback中だけ借用します。借用中のsession/contex
 
 ## 8. Easing engine ABI
 
-`EasingEngineVTable`は`meta`, `evaluate`, `open_editor_window`, `serialize`, `deserialize`, `free_bytes`, `free_keyframes`を持ちます。v0.8.9の外部easing loaderは共有ライブラリを`easings/`から読みますが、ホスト描画/編集コードが現在利用するのは`evaluate`です。editor/serialization/free callbackはABIに定義されていても、ホストの一般的な編集・保存経路に接続されていません。将来または独自host integrationでこれらを呼ぶ場合は、返却bufferを同じpluginの対応free callbackへ渡します。`KeyframeC`はframe/valueと任意payload pointer/lengthです。evaluateは任意frameの値を返し、該当データがない場合はfallbackを使います。
+`EasingEngineVTable`は`meta`, `evaluate`, `open_editor_window`, `serialize`, `deserialize`, `free_bytes`, `free_keyframes`を持ちます。v0.8.11の外部easing loaderは共有ライブラリを`easings/`から読みますが、ホスト描画/編集コードが現在利用するのは`evaluate`です。editor/serialization/free callbackはABIに定義されていても、ホストの一般的な編集・保存経路に接続されていません。将来または独自host integrationでこれらを呼ぶ場合は、返却bufferを同じpluginの対応free callbackへ渡します。`KeyframeC`はframe/valueと任意payload pointer/lengthです。evaluateは任意frameの値を返し、該当データがない場合はfallbackを使います。
 
 editor callbackはhost window handleとkeyframe列、完了callback/user_dataを受けます。完了結果の`EditResultC`はCancelまたはSuccessです。serialize/deserializeでpluginが確保した領域は必ず対応する`free_bytes`/`free_keyframes`で解放できるようにしてください。ホストへ渡したメモリを別allocatorで解放しないことが重要です。editor callbackの非同期寿命とuser_dataはホスト側呼出し契約内で管理してください。
 
@@ -210,7 +210,7 @@ plugins/   Rust extension plugin
 サンプルは`examples/effect_plugin.rs`, `examples/object_plugin.rs`, `examples/extension_plugin.rs`です。crate全体の型チェック例:
 
 ```sh
-cargo check --manifest-path path/to/sdk/neoutl/0.8.9/rust/Cargo.toml --all-targets
+cargo check --manifest-path path/to/sdk/neoutl/0.8.11/rust/Cargo.toml --all-targets
 ```
 
 このcheckはWGSLをGPUで実行したり、実ホスト上のUI/ABI挙動を保証したりしません。
