@@ -1,9 +1,9 @@
 # NeoUtl SDK
 
-NeoUtl プラグインSDKの入口です。v0.8.9の仕様は次の言語別READMEを参照してください。
+NeoUtl プラグインSDKの入口です。v0.8.10の仕様は次の言語別READMEを参照してください。
 
-- [Rust SDK v0.8.9 仕様書](neoutl/0.8.9/rust/README.md)
-- [C/C++ SDK v0.8.9 仕様書](neoutl/0.8.9/c/README.md)
+- [Rust SDK v0.8.10 仕様書](neoutl/0.8.10/rust/README.md)
+- [C/C++ SDK v0.8.10 仕様書](neoutl/0.8.10/c/README.md)
 
 | プラグイン種別 | Rust | C/C++ | 既定の配置先 |
 |---|---|---|---|
@@ -13,7 +13,7 @@ NeoUtl プラグインSDKの入口です。v0.8.9の仕様は次の言語別READ
 | 数式エンジン | ABI公開、組み込み評価器あり | ABI公開 | 外部libraryのloaderなし |
 | 拡張プラグイン | NeoUtl拡張API対応 | 基本Common拡張のみ | `plugins/`（起動時作業ディレクトリ基準） |
 
-v0.8.9のeasing loaderは外部libraryを読み込みますが、ホストが呼び出すのは評価callbackです。editor/serialization callbackは接続されていません。expression ABIは公開されていますが、外部expression libraryの探索・登録経路はありません。C SDKは共有C ABIを提供します。Rust拡張APIはRustの`ExtensionPlugin` traitを使うためC ABI互換ではありません。プラグインはホストのプロセス内で動き、ホストと同じCPUアーキテクチャ・OS ABIが必要です。
+v0.8.10のeasing loaderは外部libraryを読み込みますが、ホストが呼び出すのは評価callbackです。editor/serialization callbackは接続されていません。expression ABIは公開されていますが、外部expression libraryの探索・登録経路はありません。C SDKは共有C ABIを提供します。Rust拡張APIはRustの`ExtensionPlugin` traitを使うためC ABI互換ではありません。プラグインはホストのプロセス内で動き、ホストと同じCPUアーキテクチャ・OS ABIが必要です。
 
 ## このリポジトリでの版管理
 
