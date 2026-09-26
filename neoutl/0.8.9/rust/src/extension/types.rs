@@ -354,6 +354,76 @@ pub trait EditSession {
     fn switch_scene(&mut self, scene_id: i32) -> Result<(), String>;
 }
 
+/// スクリプトから渡される引数、または関数が返す値。
+#[derive(Clone, Debug)]
+pub enum ScriptValue {
+    Nil,
+    Boolean(bool),
+    Integer(i64),
+    Number(f64),
+    String(String),
+}
+
+/// スクリプト関数の引数リストへの読み取り専用アクセス。
+#[derive(Clone, Copy)]
+pub struct ScriptArgs<'a> {
+    values: &'a [ScriptValue],
+}
+
+impl<'a> ScriptArgs<'a> {
+    pub fn new(values: &'a [ScriptValue]) -> Self {
+        Self { values }
+    }
+
+    pub fn len(&self) -> usize {
+        self.values.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.values.is_empty()
+    }
+
+    pub fn get_integer(&self, index: usize) -> Option<i64> {
+        match self.values.get(index) {
+            Some(ScriptValue::Integer(v)) => Some(*v),
+            Some(ScriptValue::Number(v)) => Some(*v as i64),
+            _ => None,
+        }
+    }
+
+    pub fn get_number(&self, index: usize) -> Option<f64> {
+        match self.values.get(index) {
+            Some(ScriptValue::Number(v)) => Some(*v),
+            Some(ScriptValue::Integer(v)) => Some(*v as f64),
+            _ => None,
+        }
+    }
+
+    pub fn get_string(&self, index: usize) -> Option<&str> {
+        match self.values.get(index) {
+            Some(ScriptValue::String(v)) => Some(v.as_str()),
+            _ => None,
+        }
+    }
+
+    pub fn get_boolean(&self, index: usize) -> Option<bool> {
+        match self.values.get(index) {
+            Some(ScriptValue::Boolean(v)) => Some(*v),
+            _ => None,
+        }
+    }
+}
+
+/// スクリプトから呼び出される関数。戻り値の `Ok` は結果値の並び、`Err` はエラーメッセージ。
+pub type ScriptFn = fn(&ScriptArgs) -> Result<Vec<ScriptValue>, String>;
+
+/// スクリプトへ公開する関数の登録単位。`name` はLua側から見える識別子。
+#[derive(Clone, Copy)]
+pub struct ScriptFunctionDescriptor {
+    pub name: &'static str,
+    pub func: ScriptFn,
+}
+
 #[derive(Clone, Debug)]
 pub struct CommandDescriptor {
     pub id: String,
@@ -376,6 +446,7 @@ pub struct ExtensionContext<'a> {
     pub registered_menus: &'a mut Vec<MenuItemDescriptor>,
     pub registered_commands: &'a mut Vec<CommandDescriptor>,
     pub registered_file_drops: &'a mut Vec<FileDropDescriptor>,
+    pub registered_script_functions: &'a mut Vec<ScriptFunctionDescriptor>,
     pub toast_messages: &'a mut Vec<String>,
     pub outgoing_events: &'a mut Vec<ExtensionEvent>,
 }
@@ -395,6 +466,11 @@ impl<'a> ExtensionContext<'a> {
 
     pub fn register_file_drop(&mut self, descriptor: FileDropDescriptor) {
         self.registered_file_drops.push(descriptor);
+    }
+
+    /// スクリプト(Lua)から呼び出せる関数を登録する。`name` はプラグイン間で一意である必要がある。
+    pub fn register_script_function(&mut self, descriptor: ScriptFunctionDescriptor) {
+        self.registered_script_functions.push(descriptor);
     }
 
     pub fn show_toast(&mut self, message: impl Into<String>) {

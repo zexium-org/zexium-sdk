@@ -110,6 +110,75 @@ typedef struct {
     int (*command)(const char* cmd_id);
 } neoutl_common_plugin_table_t;
 
+/* ---- 設定/テーマ取得API ---- */
+
+typedef struct {
+    const uint16_t* name;
+    float size;
+} neoutl_config_font_info_t;
+
+typedef struct neoutl_config_handle_s neoutl_config_handle_t;
+struct neoutl_config_handle_s {
+    const uint16_t* app_data_path;
+
+    /* InitializeConfig()を定義したファイルのセクションから訳文を取得する。未定義時はtextをそのまま返す。 */
+    const uint16_t* (*translate)(neoutl_config_handle_t* handle, const uint16_t* text);
+
+    /* 任意セクションから訳文を取得する。未定義時はtextをそのまま返す。 */
+    const uint16_t* (*get_language_text)(
+        neoutl_config_handle_t* handle, const uint16_t* section, const uint16_t* text);
+
+    /* style.confの[Font]からkeyのフォント情報を取得する。戻り値は次回呼び出しまで有効。 */
+    const neoutl_config_font_info_t* (*get_font_info)(neoutl_config_handle_t* handle, const char* key);
+
+    /* style.confの[Color]からkeyの色コード(先頭色)を取得する。未取得時は0。 */
+    uint32_t (*get_color_code)(neoutl_config_handle_t* handle, const char* key);
+
+    /* style.confの[Layout]からkeyのサイズを取得する。未取得時は0。 */
+    int (*get_layout_size)(neoutl_config_handle_t* handle, const char* key);
+
+    /* style.confの[Color]からkeyのindex番目の色コードを取得する。index=-1で登録色数を返す。 */
+    uint32_t (*get_color_code_index)(neoutl_config_handle_t* handle, const char* key, int index);
+};
+
+/* ---- スクリプト関数登録API ---- */
+
+typedef enum {
+    NEOUTL_SCRIPT_VALUE_NIL     = 0,
+    NEOUTL_SCRIPT_VALUE_BOOLEAN = 1,
+    NEOUTL_SCRIPT_VALUE_INTEGER = 2,
+    NEOUTL_SCRIPT_VALUE_NUMBER  = 3,
+    NEOUTL_SCRIPT_VALUE_STRING  = 4
+} neoutl_script_value_kind_t;
+
+typedef struct {
+    neoutl_script_value_kind_t kind;
+    union {
+        bool boolean;
+        int64_t integer;
+        double number;
+        neoutl_str_ref_t string;
+    } as;
+} neoutl_script_value_t;
+
+typedef struct {
+    const neoutl_script_value_t* values;
+    size_t len;
+} neoutl_script_args_t;
+
+/*
+ * スクリプトから呼び出される関数。
+ * out_values, out_capacity	: 戻り値の書き込み先バッファと要素数上限
+ * 戻り値			: 書き込んだ戻り値の数 (負値はエラーを表す)
+ */
+typedef int (*neoutl_script_fn_t)(
+    const neoutl_script_args_t* args, neoutl_script_value_t* out_values, size_t out_capacity);
+
+typedef struct {
+    const char* name;
+    neoutl_script_fn_t func;
+} neoutl_script_function_descriptor_t;
+
 #ifdef __cplusplus
 }
 #endif

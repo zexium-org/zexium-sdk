@@ -192,10 +192,54 @@ pub struct AviUtl2LogHandle {
     pub error: Option<unsafe extern "C" fn(handle: *mut AviUtl2LogHandle, message: *const u16)>,
 }
 
+/// `style.conf` の `[Font]` セクションから取得するフォント情報。
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct AviUtl2FontInfo {
+    pub name: *const u16,
+    pub size: c_float,
+}
+
 #[repr(C)]
 pub struct AviUtl2ConfigHandle {
     pub app_data_path: *const u16,
     pub translate: Option<
         unsafe extern "C" fn(handle: *mut AviUtl2ConfigHandle, text: *const u16) -> *const u16,
+    >,
+
+    /// 任意セクションから言語設定テキストを取得する。未定義時は `text` をそのまま返す。
+    pub get_language_text: Option<
+        unsafe extern "C" fn(
+            handle: *mut AviUtl2ConfigHandle,
+            section: *const u16,
+            text: *const u16,
+        ) -> *const u16,
+    >,
+
+    /// `style.conf` の `[Font]` から `key` のフォント情報を取得する。
+    /// 戻り値は次回呼び出しまで有効。取得失敗時はホスト既定のフォントを返す。
+    pub get_font_info: Option<
+        unsafe extern "C" fn(
+            handle: *mut AviUtl2ConfigHandle,
+            key: *const c_char,
+        ) -> *const AviUtl2FontInfo,
+    >,
+
+    /// `style.conf` の `[Color]` から `key` の色コード(先頭色)を取得する。未取得時は0。
+    pub get_color_code:
+        Option<unsafe extern "C" fn(handle: *mut AviUtl2ConfigHandle, key: *const c_char) -> u32>,
+
+    /// `style.conf` の `[Layout]` から `key` のサイズを取得する。未取得時は0。
+    pub get_layout_size:
+        Option<unsafe extern "C" fn(handle: *mut AviUtl2ConfigHandle, key: *const c_char) -> c_int>,
+
+    /// `style.conf` の `[Color]` から `key` の `index` 番目の色コードを取得する。
+    /// `index` に-1を指定すると登録色数を返す。
+    pub get_color_code_index: Option<
+        unsafe extern "C" fn(
+            handle: *mut AviUtl2ConfigHandle,
+            key: *const c_char,
+            index: c_int,
+        ) -> u32,
     >,
 }
