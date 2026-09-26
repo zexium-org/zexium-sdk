@@ -1,210 +1,229 @@
-# NeoUtl Plugin SDK (Rust) - v0.8.9
+# NeoUtl Plugin SDK for Rust — v0.8.9
 
-effect/objectはABI version 2（metadata文字列をpointer + lengthで表現）を使用します。version 1以前の共有ライブラリは読み込まれないため、現行SDKで再ビルドしてください。
+RustからNeoUtlのネイティブエフェクト、オブジェクト、イージングエンジン、数式エンジン、拡張プラグインを実装するSDKです。この文書は crate `neoutl-sdk` が公開するAPIと、NeoUtl v0.8.9ホストが現在実装するABI契約を説明します。
 
-NeoUtl 向けのオールマイティなプラグイン開発用公式 Rust SDK です。
-本 SDK を利用することで、以下のすべての種類の NeoUtl プラグインを高速かつ型安全に作成できます：
+> effect/objectはABI v2です。metadata文字列はUTF-8のpointer + byte length (`StrRef`) です。v1以前のeffect/object共有ライブラリと互換性はありません。旧プラグインはv0.8.9 SDKで再ビルドしてください。
 
-1. **拡張プラグイン**:
-   - egui ネイティブ UI パネル（浮動ウィンドウ／ドック可能）
-   - プレビューおよびタイムラインキャンバスへの直接オーバーレイ描画
-   - メニューバー（ファイル・編集・ツール・プラグイン）およびコンテキストメニューへの項目注入
-   - ショートカットキー付きコマンド登録
-   - トランザクション対応タイムライン自動編集（`EditSession`：自動 Undo/Redo）
-   - プロジェクト保存連動のキーバリューストレージ（`ProjectStorage`）
-   - 任意ファイルのドラッグ＆ドロップインターセプト（字幕、CSV、外部アセット等）
-2. **エフェクトプラグイン**:
-   - GPU ハードウェアアクセラレーション（WGSL シェーダー）
-   - パラメータスキーマ定義（スライダー、カラーピッカー、チェックボックス、ドロップダウン）
-   - リアルタイム ROI（描画領域）計算、オーディオ DSP 処理
-3. **オブジェクトプラグイン**:
-   - タイムライン上に配置可能な 2D / 3D 幾何形状、テキスト、メディアオブジェクト
-   - 頂点バッファとシェーダーのカスタム描画
-4. **イージングプラグイン**:
-   - キーフレーム間の補間計算エンジン、カスタムグラフエディタ連携
-5. **数式エンジン**:
-   - プロパティ式評価、変数バインディング、数式構文解析
+## 1. 対応範囲
 
----
+| 種別 | エントリポイント | ロード先 | 備考 |
+|---|---|---|---|
+| Effect | `neoutl_effect_entry_v2` | `effects/` | WGSL、GPUリソース、ROI、音声コールバック |
+| Object | `neoutl_object_entry_v2` | `objects/` | 標準描画後の追加描画hook |
+| Easing engine | `neoutl_easing_engine_entry` | `easings/`（実行ファイル基準） | 外部ロード。ホストは現在評価callbackのみ使用 |
+| Expression engine | `neoutl_expression_engine_entry` | 外部ライブラリの探索経路なし | ABI/API公開。ホストは組み込み評価器を利用 |
+| Extension | `neoutl_extension_create` | `plugins/` | egui UI、メニュー、イベント、編集セッション等。C ABIではない |
 
-## 1. プロジェクトの始め方 (Cargo.toml)
+effect/object/easingの既定ディレクトリは実行ファイルの隣（macOSではResources配置を優先）です。Rust extensionの`plugins/`は起動時作業ディレクトリからの相対パスです。ネイティブ効果・オブジェクト・イージングでは `.so`, `.dylib`, `.dll` が探索対象です。拡張ローダーはネイティブライブラリを `plugins/` から読みます。
 
-プラグインは動的共有ライブラリ（Linux では `.so`、Windows では `.dll`、macOS では `.dylib`）としてビルドします。
+Rust effect/object/easing/expressionはC形式の関数テーブルを使います。一方、Rust extension entryは`Box<dyn ExtensionPlugin>`を返すRust ABIです。Rust ABIは言語間・コンパイラ間の安定ABIではないため、拡張はホストと互換性のあるRustツールチェーンでビルドしてください。プラグインはホストプロセス内で実行され、クラッシュ隔離境界ではありません。
+
+## 2. Cargoプロジェクト
 
 ```toml
 [package]
-name = "my_neoutl_plugin"
-version = "1.0.0"
+name = "my_effect"
+version = "0.1.0"
 edition = "2024"
 
 [lib]
 crate-type = ["cdylib"]
 
 [dependencies]
-neoutl-sdk = { path = "path/to/sdk/neoutl/0.8.9/rust" }
+neoutl-sdk = { path = "../NeoUtl/sdk/neoutl/0.8.9/rust" }
 ```
 
----
-
-## 2. 実装例
-
-### (A) 拡張プラグイン
+`neoutl-sdk`のpreludeは共通ABI型、各種builder、拡張trait、export macroを公開します。
 
 ```rust
 use neoutl_sdk::prelude::*;
-
-#[derive(Default)]
-pub struct SuperModPlugin;
-
-impl ExtensionPlugin for SuperModPlugin {
-    fn metadata(&self) -> ExtensionMetadata {
-        ExtensionMetadata::new("com.example.super_mod", "スーパー拡張プラグイン")
-    }
-
-    fn init(&mut self, ctx: &mut ExtensionContext) -> Result<(), String> {
-        // パネル登録
-        ctx.register_panel(PanelDescriptor {
-            id: "super_panel".to_owned(),
-            title: "魔改造コントロール".to_owned(),
-            default_size: [320.0, 240.0],
-            default_open: true,
-            placement: PanelPlacement::FloatingWindow,
-        });
-
-        // ツールメニューに登録
-        ctx.register_menu(MenuItemDescriptor {
-            id: "menu_align_clips".to_owned(),
-            location: MenuLocation::MenuBar(MenuBarSection::Tools),
-            label: "全クリップを整列".to_owned(),
-            shortcut_hint: Some("Ctrl+Shift+A".to_owned()),
-            command_id: "super_mod.align".to_owned(),
-            enabled: true,
-            checked: None,
-        });
-
-        Ok(())
-    }
-
-    fn ui(&mut self, panel_id: &str, ui: &mut egui::Ui, ctx: &mut ExtensionContext) {
-        if panel_id == "super_panel" {
-            ui.heading("⚡ 超拡張パネル");
-            if ui.button("新規テキストクリップ作成").clicked() {
-                if let Some(session) = &mut ctx.edit_session {
-                    let cur = session.cursor_frame();
-                    let _ = session.create_text_object("Hello NeoUtl!", 1, cur, 90);
-                    ctx.show_toast("テキストを追加しました");
-                }
-            }
-        }
-    }
-}
-
-// エントリポイントのエクスポート
-neoutl_sdk::export_extension!(SuperModPlugin);
 ```
 
-### (B) エフェクトプラグイン
+このSDK crateはeffect/object/easing/expression ABI crateとegui 0.36等を依存に含みます。プラグイン側で同名の型を別バージョンから直接構築せず、SDKからre-exportされた型を使ってください。
+
+## 3. エントリポイントとABI共通規則
+
+Effect/object/easing/expressionのexport macroは、正しいシンボル名の`#[no_mangle] extern "C"`関数を生成します。関数テーブル、metadata、文字列、スライス、WGSLバイト列はロード中および呼び出し中に有効なメモリを指す必要があります。一般に静的データと`OnceLock`でテーブルを保持してください。
 
 ```rust
-use neoutl_sdk::prelude::*;
-use std::sync::OnceLock;
+static VTABLE: std::sync::OnceLock<EffectVTable> = std::sync::OnceLock::new();
+fn vtable() -> *const EffectVTable { /* VTABLE.get_or_init(...) のアドレス */ }
+neoutl_sdk::export_effect!(vtable);
+```
 
-static PARAM_SCHEMA: &[EffectParamSchema] = &[
-    float_param("intensity", "強度", 0.0, 1.0, 0.01, 0.5),
-    bool_param("enabled", "有効", true),
+`StrRef`と`FfiSlice`はポインターと長さを運ぶFFI型です。非空のslice/stringを作る際は、データが十分な長さで初期化済みであり、ホストが参照する期間中に移動・破棄されないようにします。`WgslSource`はWGSL UTF-8バイト列の`FfiSlice<u8>`です。
+
+エラーコードを返すABI callbackは、通常`0`を成功、非0を失敗として扱います。callbackの引数ポインターは、そのcallback中だけ借用できるものとして扱い、保持したり別スレッドへ渡したりしないでください。ホストから渡された未知の値、空配列、null pointerを検証してください。
+
+## 4. パラメータスキーマ
+
+`ParamSchema`は`key`, `label`, `kind`, `min`, `max`, `step`, `default_float`, `enum_options`を持ちます。effect schemaは`EffectParamSchema`、object property groupでは`ParamSchema`を使います。値callbackへ渡るパラメータはschema順の`f32`配列です。bool/enumもfloat表現（boolは0/1、enumはindex）です。文字列や色など非数値UIの値を同じ配列から取得できるとは限りません。
+
+提供helper:
+
+- `float_param(key, label, min, max, step, default)`
+- `bool_param(key, label, default)` / `check_section_param(...)`
+- `enum_param(key, label, options, default_index)` と `enum_options!(...)`。選択肢はNUL区切りUTF-8です。
+- `color_param`, `text_param`, `path_param`
+- `param_schema`はABIの全フィールドを直接指定します。
+
+ABI kind番号: `Float=0`, `Bool=1`, `Color=2`, `Enum=3`, `Text=4`, `FilePath=5`, `Track=6`, `Separator=7`, `Group=8`, `Folder=9`, `Button=10`, `CheckSection=11`, `Data=12`, `TrackGroup=13`。Button/Group/Separator等の意味はホストUIに依存します。`Data`は汎用非表示値、`TrackGroup`は後続Trackを束ねるmarkerです。すべてのkindが同じ形式の数値入力を持つわけではありません。
+
+## 5. Effect API
+
+### 5.1 必須callbackと構築
+
+`EffectVTableBuilder::new(meta, wgsl, uniform_size, pack_uniform)`を使います。`EffectMetaBuilder::new(id, name, category, schema, kind)`でmetadataを作り、任意で`.author()`, `.description()`, `.uuid()`, `.dummy()`, `.use_composition_camera()`を設定します。効果種別は`EffectKind::{Image, Audio, Both}`です。
+
+```rust
+static PARAMS: &[EffectParamSchema] = &[
+    float_param("amount", "Amount", 0.0, 1.0, 0.01, 0.5),
 ];
-
 static META: EffectMeta = EffectMetaBuilder::new(
-    "custom_tint", "Custom Tint Filter", "Color", PARAM_SCHEMA, EffectKind::Image,
-)
-.author("NeoUtl Dev")
-.description("Example WGSL color filter")
-.uuid("com.example.custom_tint")
-.build();
-
-static WGSL_CODE: &[u8] = include_bytes!("shader.wgsl");
-static VTABLE: OnceLock<EffectVTable> = OnceLock::new();
+    "com.example.tint", "Tint", "Color", PARAMS, EffectKind::Image,
+).build();
+static SHADER: &[u8] = include_bytes!("shader.wgsl");
 
 unsafe extern "C" fn meta() -> *const EffectMeta { &raw const META }
-unsafe extern "C" fn wgsl() -> WgslSource {
-    WgslSource { ptr: WGSL_CODE.as_ptr(), len: WGSL_CODE.len() }
-}
-unsafe extern "C" fn uniform_size() -> u32 { uniform_size_std(PARAM_SCHEMA.len() as u32) }
-unsafe extern "C" fn pack_uniform(params: *const f32, count: u32, out: *mut u8) {
+unsafe extern "C" fn wgsl() -> WgslSource { ffi_slice(SHADER) }
+unsafe extern "C" fn uniform_size() -> u32 { uniform_size_std(PARAMS.len() as u32) }
+unsafe extern "C" fn pack(params: *const f32, count: u32, out: *mut u8) {
     unsafe { pack_uniform_std(params, count, out) }
 }
-
-pub fn get_vtable() -> *const EffectVTable {
-    VTABLE.get_or_init(|| EffectVTableBuilder::new(meta, wgsl, uniform_size, pack_uniform).build())
-}
-
-neoutl_sdk::export_effect!(get_vtable);
 ```
 
-### (C) オブジェクトプラグイン
+`uniform_size_std(n)`は`ceil(n/4)*16` bytesです。`pack_uniform_std`はfloatを先頭からコピーし、16byte単位の残りをzero-fillします。WGSL uniform structのalignment/layoutをこの規則と一致させてください。空入力の場合、出力サイズは0です。
 
-```rust
-use neoutl_sdk::prelude::*;
-use std::sync::OnceLock;
+### 5.2 標準画像effect WGSL
 
-static GROUPS: &[PropertyGroup] = &[];
-static META: ObjectMeta = ObjectMetaBuilder::new(
-    "com.example.shape", "Example Shape", Dimensionality::TwoD, GROUPS,
-).build();
-static SHADER: &[u8] = include_bytes!("shape.wgsl");
-static VTABLE: OnceLock<ObjectVTable> = OnceLock::new();
+必須entry pointは`vs_main`と`fs_main`。group 0のbinding契約:
 
-unsafe extern "C" fn meta() -> *const ObjectMeta { &raw const META }
-unsafe extern "C" fn vertex_count() -> u32 { 3 }
-unsafe extern "C" fn wgsl() -> WgslSource { ffi_slice(SHADER) }
-unsafe extern "C" fn render(_ctx: *const RenderContext) {}
+| binding | 型 | 内容 |
+|---:|---|---|
+| 0 | `texture_2d<f32>` | 入力画像 |
+| 1 | `sampler` | 入力画像sampler |
+| 2 | uniform buffer | `pack_uniform`が生成するbytes |
+| 3 | `texture_2d<f32>` | 補助画像。通常の標準経路ではRandom resource |
+| 4 | `sampler` | 補助画像sampler |
 
-fn vtable() -> *const ObjectVTable {
-    VTABLE.get_or_init(|| ObjectVTableBuilder::new(meta, vertex_count, wgsl, render).build())
-}
-neoutl_sdk::export_object!(vtable);
-```
+WGSLは実行時にGPU側で検証されます。binding、entry point、uniform layout、出力形式が不一致ならpipeline生成または描画に失敗します。`vertex_wgsl`を設定すると全画面描画のvertex WGSLを差し替えます。
 
-`property_group`と`ParamSchema` helpersでプロパティ群を宣言できます。ホストは通常オブジェクト、エフェクト用オフスクリーン描画、動画・画像・テキスト専用描画の標準描画後に`ObjectVTable::render`を呼びます。これは追加描画hookで、標準描画の置き換えではありません。`vertex_count`は追加描画に使う頂点数です。ref-layer pointerは現状nullです。`render_pass_ptr`と`bind_group_ptr`はコールバック中のみ有効なwgpu内部ポインタで、同じwgpuバージョンを使うunsafeな統合コード以外からは扱えません。
+### 5.3 EffectVTableBuilderのoptional callback
 
----
+| Builder method | 契約 |
+|---|---|
+| `requires_texture_param(fn)` | texture parameterが必要かを返すホスト向けcallback |
+| `vertex_wgsl(fn)` | 全画面画像passのvertex WGSLを返す |
+| `compute(wgsl, dispatch)` | compute WGSLとdispatch群数を返すcallbackを登録 |
+| `custom_render(fn)` | render contextから任意pixel/compute passを実行 |
+| `calc_roi(fn)` | 入力ROIと時間・downsample値から出力ROIを返す |
+| `is_need_render_frame(fn)` | 0なら当該frameの画像/音声処理をskip。非0で処理 |
+| `process_audio(fn)` | in-placeのmono `f32` sample列を処理。ステレオは左右別callback |
+| `on_property_edited(fn)` | 通常の値編集/writeback適用時に呼び出す |
+| `on_property_restored(fn)` | history restore時に呼び出す。redoはedited通知 |
+| `poll_writeback(fn)` | plugin側からproperty writebackをホストへ返す |
+| `setup_accelerator(fn)` | accelerator handleを使う初期化hook |
 
-### エフェクトの追加コールバック
+`calc_roi`は画像effect chainのfragment描画範囲を制限します。downsample値はこのホストで1.0です。ROI外は既存出力を維持し、ROIが空ならpixel passを描きません。時間引数はlayer time in microsecondsです。`is_need_render_frame`は画像と音声で呼ばれますが、callbackの戻り値が0なら処理を省略します。音声sampleは`[-1,1]`を想定したmono bufferで、pluginがその場で書き換えます。非0のprocess_audio結果はエラーとしてログに記録されます。
 
-`EffectVTableBuilder`は`compute`、`custom_render`、ROI計算、音声処理、プロパティ通知、writeback、アクセラレータ初期化も設定できます。GPUリソース型と`EffectRenderContext`を含むABIはRust/C両SDKから公開されています。Rustの`EffectRenderApi`はリソース操作をスライスと`Result`で扱え、`EffectCache`は名前空間付きVRAMキャッシュをラップします。
+`PropertyWriteback`のkeyはschema keyに対応する文字列、valueはfloat、`is_user_action`はユーザー操作として履歴化するかを示します。writeback件数が出力capacityを超えないようにし、keyメモリを呼び出し中有効にしてください。
 
-ホストの標準WGSLはfragment `fs_main`を使い、texture/samplerをbinding 0/1、uniformを2、補助画像texture/samplerを3/4に置きます。`compute()`を指定するとcompute WGSLを実行し、storage target群をbinding 0..N、sampled resource群を続くbinding、uniformを最後のbindingに置きます。WGSL側のentry pointは`cs_main`です。storage targetはRGBA8Unormです。`custom_render`のpixel shaderも標準の0..4配置と`vs_main`/`fs_main` entry pointを使います。
+### 5.4 GPU resourcesとcustom render
 
-`ResourceRef::Object`は現在の効果入力、`Framebuffer`は現在の出力です。`Named`/`TempBuffer`/`Cache`はRGBA8Unorm画像、`Image`はメディアデコーダ経由の画像、`Random`はホスト生成の固定256x256テクスチャです。CPU read/write APIの画素形式はRGBA8で、RGBA16Fの内部画像は読み書き時に0..1へ変換されます。`get_resource_data`はGPU readbackのため同期します。
+`EffectRenderContext`は`EffectRenderApi::from_raw`で借用viewにできます。`from_raw`はunsafeで、contextが有効なcallback内だけで呼びます。提供methodは`cache`, `exec_pixelshader`, `exec_computeshader`, `resource_size`, `get_resource_data`, `set_resource_data`, `release_resource`です。失敗は`RenderError::Host(code)`等の`Result`です。
 
-音声`process_audio`は音声クリップごとに呼び、現在は左右チャンネルを別々のmono配列として処理します。パラメータはスキーマ順のf32配列です。通常のプロパティ編集は`on_property_edited`、history undoは`on_property_restored`、redoは`on_property_edited`、writeback適用はedited通知を呼びます。
+| ResourceKind | 意味・形式 | 用途上の制約 |
+|---|---|---|
+| `Object` | 現在のeffect入力画像 | read専用のsource |
+| `Named` | 呼び出し中の名前付きRGBA8Unorm画像 | pixel target / compute storage target / source |
+| `Framebuffer` | 現在の出力画像（通常RGBA16F） | pixel shaderのtarget。compute storage target不可 |
+| `TempBuffer` | 呼び出し中の一時RGBA8Unorm画像 | pixel/computeの中間resource |
+| `Cache` | effect instance名前空間のVRAM常駐RGBA8Unorm画像 | フレーム間保持。名前・サイズを管理する |
+| `Image` | 指定パスを画像decoderで読む画像 | source read用 |
+| `Random` | 固定256x256の乱数画像 | read専用source |
 
-`calc_roi`の戻り値は連鎖する画像効果の描画範囲に反映され、標準fragment shaderとcustom pixel shaderのscissor領域を制限します。`is_need_render_frame`が0を返すフレームでは画像・音声処理を省略します。画像経路は`EffectKind::Image`と`Both`、音声経路は`Audio`と`Both`を処理します。`vertex_wgsl`はエフェクトの全画面描画pipelineで使われます。
+Resource名・画像パスはUTF-8 `StrRef`で指定します。ResourceKindが名前を使わない場合nameは無視されます。CPU image APIのpixel formatはRGBA8 (4 bytes/pixel)です。CPU readbackでRGBA16F内部画像を読む場合は0..1をRGBA8へ変換します。幅・高さは0不可、pitchは`width*4`以上、buffer長は`pitch*height`以上です。GPU readbackは同期し、重いため毎フレームの大量呼び出しを避けてください。
 
-コンパイル可能なスターター例は`examples/extension_plugin.rs`、`examples/effect_plugin.rs`、`examples/object_plugin.rs`にあります。
+`EffectCache`は`get_image(name)`, `create_image(name,width,height)`, `clear_image(name)`を提供します。keyはeffect instanceと名前で分離されます。サイズを変えると同名imageは再作成されます。clearまたはinstance/device終了時に解放されるため、長期所有権を前提にしないでください。`CacheImageRef.valid == 0`は未確保・失敗を示します。
 
-コンパイル可能なRustスターター例は`examples/extension_plugin.rs`、`examples/effect_plugin.rs`、`examples/object_plugin.rs`にあります。
+**Pixel pass:** `exec_pixelshader` WGSLは標準画像WGSLと同じ`vs_main`/`fs_main`、binding 0..4 layoutを使います。最大2個のsourceを渡せます。省略sourceは入力画像とRandomです。targetはObject不可。Named/Temp/CacheまたはFramebufferを使います。targetと同じresourceをsourceにも指定するin-place read/writeは不可です。ROI scissorが適用されます。Framebuffer targetでは入力を先に出力へ保存し、ROI外を保ちます。CPU read/writeの形式は前記RGBA8です。
 
-## 3. ビルドと配置
+**Compute pass:** `cs_main`を使います。storage target群をbinding `0..N-1`、sampled texture群をその後、uniform bufferを最後に置きます。storage targetはRGBA8Unormで、Object/Framebuffer/Image/Randomは不可。targetと同一resourceをsourceにも指定できません。dispatchのx/y/zはすべて1以上である必要があります。workgroup sizeとdispatch総数が画像範囲を覆うか、WGSL内で境界確認してください。shader側binding番号を引数個数と一致させます。
 
-```bash
-# ビルド
+## 6. Object API
+
+`ObjectMetaBuilder::new(stable_id,name,dimensionality,groups)`と`ObjectVTableBuilder::new(meta,vertex_count,wgsl,render)`で作ります。propertyは`property_group(id, schema)`で宣言します。optional callbackは`read_ref_layer`と`setup_accelerator`です。
+
+Object WGSLは`vs_main`/`fs_main`を実装し、group 0 binding 0にuniformを置きます。ホストの標準layoutは`mvp: mat4x4<f32>, opacity: f32, sides: f32, extrude_depth: f32, pad: f32, fill_color: vec4<f32>`です。頂点IDは`vertex_index`を使います。`vertex_count()`が標準描画頂点数です。
+
+`render`は標準描画の置き換えではなく、標準描画後に追加drawを行うhookです。通常のobject描画、effect用offscreen object描画、および動画・画像・テキスト専用描画経路から呼ばれます。`RenderContext.vertex_count`はそのhookが描く頂点数です。contextの`render_pass_ptr`と`bind_group_ptr`はcallback中だけ有効なbackend内部pointerで、SDKでは型安全なwgpu参照に変換しません。backendとwgpu ABIを一致させたunsafeコード以外からdereferenceしてはいけません。`ObjectRenderContext`のaccessorはpointerをopaqueなまま返し、MVP、opacity、depth flag、ref-layer情報を読めます。現ホストではref-layer textureは未提供（null/count 0）です。
+
+## 7. Extension API
+
+Rust extensionは`ExtensionPlugin: Send + Sync`を実装して`export_extension!`で`neoutl_extension_create`をexportします。entryはRust trait objectを返すため、C/C++や別Rust ABIとの互換を意味しません。
+
+必須methodは`metadata()`と`init(ctx)`です。optional hookは`ui`, `on_event`, `on_command`, `on_file_drop`, `draw_preview_overlay`, `draw_timeline_overlay`, `shutdown`です。現ホストは`shutdown`をunload時に呼び出しません。外部resource cleanupはDrop等で行い、このhookに依存しないでください。`init`で各UI/command/drop/script登録を行います。
+
+- **Panel**: `PanelDescriptor { id, title, default_size, default_open, placement }`。placementはFloatingWindow/Dockable/Sidebar。`ui(panel_id, egui::Ui, ctx)`でUIを描画します。
+- **Menu/command**: MenuItemDescriptorは表示項目とcommand_idを結びます。CommandDescriptorは名前・説明・shortcut hintを登録します。実行時は`on_command`が呼ばれます。MenuLocationはmenu bar、Import/Export、timeline layer/clip context、property item contextを定義しますが、現ホストUIで表示に接続された箇所は画面ごとに限定されています。全variantが実画面に表示される保証はありません。pluginはcommand IDを照合し、自分宛でないcommandに成功を返さないでください。
+- **EditSession**: `ExtensionContext.edit_session`がSomeの時のみ利用できます。ProjectInfo、cursor/selection、object/effect/property query、create/move/resize/delete/duplicate object、effect追加/削除/enable、parameter更新、scene作成/切替を提供します。変更APIは`Result`を返すため、無視せず失敗を処理してください。セッションがないイベントでtimeline変更を行う前提にしないでください。
+- **ProjectStorage**: string/JSON/bytesをkey-valueで保持します。project保存に含める用途です。機密情報・大容量素材の格納場所ではありません。
+- **File drop**: FileDropDescriptorで拡張子を登録します。`on_file_drop(path,layer,frame,ctx)`のtrueはpluginが処理を引き受けたことを示します。
+- **Event/toast**: `on_event`でhostからdispatchされたproject/frame/scene/selection/object/file-drop/custom eventを受けます。`broadcast_event(name,json)`はExtensionContext内のoutgoing queueにcustom eventを追加しますが、v0.8.9 managerはこのqueueを他pluginへdispatchしていません。plugin間broadcastとしてはまだ利用できません。`show_toast`はExtensionManagerの通知文字列queueへ追加しますが、v0.8.9ではGUI toast表示側のconsumerがありません。画面通知としては利用できません。
+- **Preview overlay**: `PreviewOverlayContext.painter`でegui描画し、`scene_to_screen_pos` / `screen_to_scene_pos`でscene座標を変換します。
+- **Timeline overlay**: painter、可視frame、frame-to-x/layer-to-y変換、selection等を使います。
+- **Lua関数**: `register_script_function`で一意な関数名を登録します。引数は`ScriptArgs`、値型はNil/Boolean/Integer/Number/String、戻り値は複数`ScriptValue`またはerror文字列です。整数と数値のaccessor間では変換されます。
+
+ExtensionContextはcallback中だけ借用します。借用中のsession/contextを保存したり別スレッドへ移したりしないでください。UI hookはホストのUI更新中に呼ばれます。
+
+## 8. Easing engine ABI
+
+`EasingEngineVTable`は`meta`, `evaluate`, `open_editor_window`, `serialize`, `deserialize`, `free_bytes`, `free_keyframes`を持ちます。v0.8.9の外部easing loaderは共有ライブラリを`easings/`から読みますが、ホスト描画/編集コードが現在利用するのは`evaluate`です。editor/serialization/free callbackはABIに定義されていても、ホストの一般的な編集・保存経路に接続されていません。将来または独自host integrationでこれらを呼ぶ場合は、返却bufferを同じpluginの対応free callbackへ渡します。`KeyframeC`はframe/valueと任意payload pointer/lengthです。evaluateは任意frameの値を返し、該当データがない場合はfallbackを使います。
+
+editor callbackはhost window handleとkeyframe列、完了callback/user_dataを受けます。完了結果の`EditResultC`はCancelまたはSuccessです。serialize/deserializeでpluginが確保した領域は必ず対応する`free_bytes`/`free_keyframes`で解放できるようにしてください。ホストへ渡したメモリを別allocatorで解放しないことが重要です。editor callbackの非同期寿命とuser_dataはホスト側呼出し契約内で管理してください。
+
+## 9. Expression engine ABI
+
+この版はexpression ABIと組み込み評価器を公開しますが、外部`neoutl_expression_engine_entry` libraryを探索・登録するホストloaderはありません。macroと型は将来/独自host integration向けのABIです。
+
+`ExpressionEngineVTable`は`meta`, `bind_host`, `compile`, `evaluate`, `release`を持ちます。compileはUTF-8 scriptの`StrRef`を受け、plugin内で管理するhandle (`u64`)を返します。evaluateはhandleと`ExpressionEvalContext { object_id, frame, time_seconds, current_value }`を受けてfloatを返します。handleは不要になった時にreleaseされます。無効handleやコンパイル失敗時の戻り値規約は、ホストが公開するAPI以上に拡張されていないため、plugin内で堅牢に扱ってください。
+
+`ExpressionHostVTable`にはproperty参照、time、frame、fps、object layer queryがあります。`bind_host`で受けたテーブルpointerを保存する場合、ホストのbind契約の期間に限定し、callbackから再入する可能性を考慮してください。
+
+## 10. Build、install、debug
+
+```sh
 cargo build --release
-
-# NeoUtl本体の対応ディレクトリへコピー
-# 拡張プラグインの場合:
-cp target/release/libmy_neoutl_plugin.so path/to/NeoUtl/extensions/
-
-# エフェクトプラグインの場合:
-cp target/release/libmy_neoutl_plugin.so path/to/NeoUtl/effects/
-
-# オブジェクトプラグインの場合:
-cp target/release/libmy_neoutl_plugin.so path/to/NeoUtl/objects/
 ```
-## ライセンス
 
-This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+生成物はcrate名をOS形式にした共有ライブラリです。ホストを起動する作業ディレクトリまたは実行ファイルの探索先に応じた場所へ配置します。
 
-This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+```text
+effects/   effect plugin
+objects/   object plugin
+easings/   easing engine
+plugins/   Rust extension plugin
+```
 
-You should have received a copy of the GNU Affero General Public License along with this program. If not, see <https://www.gnu.org/licenses/agpl.html>.
+ロードに失敗した場合は、entry symbol、ABI版、metadata/sliceの寿命、OSアーキテクチャ、動的ライブラリ依存、WGSL entry/binding、ホストが期待する配置先を確認してください。Native pluginのロード時ログはホスト標準ログへ出ます。effect/object/easing/expressionの共有ABIはC SDKとも対応します。
+
+サンプルは`examples/effect_plugin.rs`, `examples/object_plugin.rs`, `examples/extension_plugin.rs`です。crate全体の型チェック例:
+
+```sh
+cargo check --manifest-path path/to/sdk/neoutl/0.8.9/rust/Cargo.toml --all-targets
+```
+
+このcheckはWGSLをGPUで実行したり、実ホスト上のUI/ABI挙動を保証したりしません。
+
+## 11. ABI移行と安全上の注意
+
+- effect/object v2ではmetadataのid/name/category/stable_idがpointer-length文字列です。旧レイアウトと混在させないでください。
+- `#[repr(C)]`構造体のfield順・整数幅・enum discriminantを変更しないでください。互換を変更する場合はABI versionとentry symbolを更新する必要があります。
+- C ABI callbackでpanicをunwindさせないでください。Rust側はcallback境界でpanicを捕捉するか、panicしない実装にします。
+- ホスト提供pointerは契約に従い、null、length、寿命、alignmentを確認します。`unsafe` APIをcallback外で保持しません。
+- GPU device/queue/backend pointerは型や寿命がABIから保証されません。独自backend操作は明示的にunsafeであり、portable APIではありません。
+- プラグインはホストと同じ権限で実行されます。信頼できないlibraryをロードしないでください。
+
+## License
+
+[LICENSE](LICENSE)を参照してください。

@@ -21,8 +21,8 @@
 #include "neoutl_extension.h"
 
 #define NEOUTL_SDK_VERSION_MAJOR 0
-#define NEOUTL_SDK_VERSION_MINOR 7
-#define NEOUTL_SDK_VERSION_PATCH 5
+#define NEOUTL_SDK_VERSION_MINOR 8
+#define NEOUTL_SDK_VERSION_PATCH 9
 #define NEOUTL_SDK_VERSION_STRING "0.8.9"
 
 #endif /* NEOUTL_H */
