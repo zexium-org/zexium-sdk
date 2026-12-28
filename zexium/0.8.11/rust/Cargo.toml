@@ -1,0 +1,17 @@
+[package]
+name = "zexium-sdk"
+version = "0.8.11"
+edition = "2024"
+description = "Official all-in-one SDK for Zexium plugin development (Objects, Effects, Easing, Expressions, Extensions)"
+license = "GPL-3.0"
+authors = ["Zexium Core Team"]
+
+[dependencies]
+zexium-shared-abi = { path = "../../../../crates/core/shared-abi" }
+zexium-object-api = { path = "../../../../crates/object/api" }
+zexium-effect-api = { path = "../../../../crates/effect/api" }
+zexium-easing-api = { path = "../../../../crates/easing/api" }
+zexium-expression-api = { path = "../../../../crates/expression/api" }
+egui = { version = "0.36", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
