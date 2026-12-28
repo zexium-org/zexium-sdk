@@ -438,10 +438,10 @@ pub struct FileDropDescriptor {
     pub file_extensions: Vec<String>,
 }
 
-pub struct ExtensionContext<'a> {
+pub struct ExtensionContext<'a, 's> {
     pub plugin_id: &'a str,
     pub storage: &'a mut ProjectStorage,
-    pub edit_session: Option<&'a mut dyn EditSession>,
+    pub edit_session: Option<&'s mut dyn EditSession>,
     pub registered_panels: &'a mut Vec<PanelDescriptor>,
     pub registered_menus: &'a mut Vec<MenuItemDescriptor>,
     pub registered_commands: &'a mut Vec<CommandDescriptor>,
@@ -451,7 +451,7 @@ pub struct ExtensionContext<'a> {
     pub outgoing_events: &'a mut Vec<ExtensionEvent>,
 }
 
-impl<'a> ExtensionContext<'a> {
+impl ExtensionContext<'_, '_> {
     pub fn register_panel(&mut self, descriptor: PanelDescriptor) {
         self.registered_panels.push(descriptor);
     }
