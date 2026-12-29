@@ -38,8 +38,8 @@ cc -std=c99 -O2 -Wall -Wextra -fPIC -Iinclude -shared \
 
 | Plugin | Symbol / macro | 既定ディレクトリ |
 |---|---|---|
-| Effect | `zexium_effect_entry_v2` / `ZEXIUM_EFFECT_ENTRY_SYMBOL` | `effects/`（実行ファイル基準） |
-| Object | `zexium_object_entry_v2` / `ZEXIUM_OBJECT_ENTRY_SYMBOL` | `objects/`（実行ファイル基準） |
+| Effect | `zexium_effect_entry_abi2` / `ZEXIUM_EFFECT_ENTRY_SYMBOL` | `effects/`（実行ファイル基準） |
+| Object | `zexium_object_entry_abi2` / `ZEXIUM_OBJECT_ENTRY_SYMBOL` | `objects/`（実行ファイル基準） |
 | Easing engine | `zexium_easing_engine_entry` / `ZEXIUM_EASING_ENGINE_ENTRY_SYMBOL` | `easings/`（実行ファイル基準。現在evaluate callbackのみ使用） |
 | Expression engine | `zexium_expression_engine_entry` / `ZEXIUM_EXPRESSION_ENGINE_ENTRY_SYMBOL` | v0.8.11では外部ライブラリの探索経路なし |
 | C Common extension | `zexium_c_extension_entry` | `plugins/`（起動時作業ディレクトリ基準） |
@@ -54,7 +54,7 @@ cc -std=c99 -O2 -Wall -Wextra -fPIC -Iinclude -shared \
 
 `zexium_str_ref_t`は`{ const uint8_t* ptr; size_t len; }`です。lengthはUnicodeコードポイント数ではなくbyte数で、NUL終端は前提としません。リテラルには`ZEXIUM_STR_REF_LITERAL("...")`を、NUL終端済みで生存期間が保証された文字列には`zexium_str_ref_make(c_string)`を使います。ユーザー向け文字列はUTF-8を前提とします。長さ0のrefはnull pointerでも構いません。
 
-`zexium_ffi_slice_t`/`zexium_wgsl_source_t`は`{ ptr, len }`です。sliceの`len`は要素数、WGSL sourceの`len`はbyte数です。pointerはその要素数分readableであり、ホストが使用する間有効である必要があります。
+`zexium_ffi_slice_t`/`zexium_wgsl_source_t`は`{ ptr, len }`です。sliceの`len`は要素数、Slang sourceの`len`はbyte数です。pointerはその要素数分readableであり、ホストが使用する間有効である必要があります。
 
 ### 4.2 Enum値
 
@@ -70,15 +70,15 @@ Accelerator backend値: `UNKNOWN=0`, `VULKAN=1`, `METAL=2`, `DX12=3`, `CPU=4`, `
 
 `zexium_effect_meta_t`はid/name/category、schema slice、`kind`、author/description/uuid、dummy flag、composition-camera flagを含みます。全ての文字列・schemaメモリはstaticに保ってください。entry関数からは安定した`zexium_effect_vtable_t`を返します。
 
-vtableの必須fieldは`meta`, `wgsl`, `uniform_size`, `pack_uniform`です。optional callbackは`requires_texture_param`, `vertex_wgsl`, `compute_wgsl`, `compute_dispatch`, `custom_render`, `calc_roi`, `is_need_render_frame`, `process_audio`、property edited/restored通知、`poll_writeback`, `setup_accelerator`です。
+vtableの必須fieldは`meta`, `slang`, `uniform_size`, `pack_uniform`です。optional callbackは`requires_texture_param`, `vertex_slang`, `compute_slang`, `compute_dispatch`, `custom_render`, `calc_roi`, `is_need_render_frame`, `process_audio`、property edited/restored通知、`poll_writeback`, `setup_accelerator`です。
 
-`zexium_uniform_size_std(n)`は`ceil(n/4)*16`です。`zexium_pack_uniform_std`はこの領域をzero-fillしてから、先頭にn個のfloatをコピーします。このhelperは非zeroサイズに対して書き込み可能な出力pointerを期待し、その容量は関知しません。WGSL uniform structのalignment/layoutをこのbytesに一致させてください。entryの実装は、dereference前にpointer/countを検証する必要があります。
+`zexium_uniform_size_std(n)`は`ceil(n/4)*16`です。`zexium_pack_uniform_std`はこの領域をzero-fillしてから、先頭にn個のfloatをコピーします。このhelperは非zeroサイズに対して書き込み可能な出力pointerを期待し、その容量は関知しません。Slang uniform structのalignment/layoutをこのbytesに一致させてください。entryの実装は、dereference前にpointer/countを検証する必要があります。
 
-### 5.2 標準画像WGSL
+### 5.2 標準画像Slang
 
-WGSLの必須entry pointは`vs_main`と`fs_main`です。group 0のbindingは次の通りです。
+Slangの必須entry pointは`vs_main`と`fs_main`です。group 0のbindingは次の通りです。
 
-| binding | WGSL型 | 内容 |
+| binding | Slang型 | 内容 |
 |---:|---|---|
 | 0 | `texture_2d<f32>` | 入力画像 |
 | 1 | `sampler` | 入力sampler |
@@ -86,13 +86,13 @@ WGSLの必須entry pointは`vs_main`と`fs_main`です。group 0のbindingは次
 | 3 | `texture_2d<f32>` | 補助画像（標準経路ではRandomを供給） |
 | 4 | `sampler` | 補助sampler |
 
-`vertex_wgsl`は全画面vertex shaderを差し替えます。WGSLは実行時にGPU側で検証され、entry名、binding、形式、uniform layoutが不一致の場合、pipeline生成または描画に失敗することがあります。
+`vertex_slang`は全画面vertex shaderを差し替えます。Slangは実行時にGPU側で検証され、entry名、binding、形式、uniform layoutが不一致の場合、pipeline生成または描画に失敗することがあります。
 
 ### 5.3 Optional callback
 
 | Callback | 契約 |
 |---|---|
-| `compute_wgsl` + `compute_dispatch` | 後述のcompute経路。WGSL entryは`cs_main` |
+| `compute_slang` + `compute_dispatch` | 後述のcompute経路。Slang entryは`cs_main` |
 | `custom_render` | render contextを受け取り、pixel/compute/resource callbackを任意に呼び出せる |
 | `calc_roi` | 入力ROI、parameter、layer time（microseconds）、downsample x/yから出力領域を返す。ホストはこの結果を画像fragment/scissor範囲として適用する |
 | `is_need_render_frame` | 0を返すとそのframeをskip、非0で処理。画像・音声経路の双方で使用される |
@@ -124,13 +124,13 @@ WGSLの必須entry pointは`vs_main`と`fs_main`です。group 0のbindingは次
 
 `exec_computeshader`: shader entryは`cs_main`です。storage targetはbinding `[0, target_count)`、sampled sourceはその後、uniform bufferは最後に配置します。storage targetはRGBA8Unormの Named/Temp/Cache resourceで、Object/Framebuffer/Image/Randomはtargetにできません。targetは、いかなるsampled sourceともaliasできません。dispatch group数はすべて非0である必要があります。global invocation idと画像寸法（constants/resourceで供給）を用いて、shader側で範囲外writeを防止する必要があります。ホストはworkgroup寸法を推論しません。
 
-WGSL pixel helperのconstantsはuniformの生bytesです。正しくalignmentされたstructを構築し、shaderが期待する正確なbyte長を渡してください。resource配列とconstantsは、呼び出し期間中有効なpointerを必要とします。
+Slang pixel helperのconstantsはuniformの生bytesです。正しくalignmentされたstructを構築し、shaderが期待する正確なbyte長を渡してください。resource配列とconstantsは、呼び出し期間中有効なpointerを必要とします。
 
 ## 6. Object ABI
 
-`zexium_object_meta_t`はstable_id、name、dimensionality、property group sliceを含みます。各property groupはgroup_idと`zexium_param_schema_t` sliceを持ちます。vtable fieldはmetadata、標準vertex_count、WGSL、render hook、optionalなread_ref_layer、optionalなsetup_acceleratorです。
+`zexium_object_meta_t`はstable_id、name、dimensionality、property group sliceを含みます。各property groupはgroup_idと`zexium_param_schema_t` sliceを持ちます。vtable fieldはmetadata、標準vertex_count、Slang、render hook、optionalなread_ref_layer、optionalなsetup_acceleratorです。
 
-Object WGSLのentry pointは`vs_main`, `fs_main`です。group 0 binding 0はuniform structで、ホスト標準layoutは`mvp: mat4x4<f32>, opacity: f32, sides: f32, extrude_depth: f32, pad: f32, fill_color: vec4<f32>`です。object種別のホスト契約で別途指定がない限り、`vertex_index`からgeometryを生成します。`vertex_count`は標準描画の頂点数を供給します。
+Object Slangのentry pointは`vs_main`, `fs_main`です。group 0 binding 0はuniform structで、ホスト標準layoutは`mvp: mat4x4<f32>, opacity: f32, sides: f32, extrude_depth: f32, pad: f32, fill_color: vec4<f32>`です。object種別のホスト契約で別途指定がない限り、`vertex_index`からgeometryを生成します。`vertex_count`は標準描画の頂点数を供給します。
 
 `render`は標準描画の置き換えではなく、標準描画直後に呼ばれる追加描画hookです。通常のobject、effect用offscreen object、video/image/text専用描画経路から呼ばれます。contextはversion、render passおよびbind groupのopaque pointer、callback頂点数、MVP、opacity、depth flag、optionalなref-layer pointer/countを提供します。これらのpointerはcallback中だけ有効です。現ホストはref-layer pointerをnull/count 0のままにしています。これらはportableなグラフィックスAPI handleではなく、backend/API契約に厳密に一致させてコンパイルし、適切なunsafeな同期・寿命管理を行った場合にのみ使用してください。
 
@@ -167,7 +167,7 @@ easings/   easing engine
 plugins/   基本C extension
 ```
 
-ロードに失敗した場合は、entry symbolの綴り・版、binary architecture、依存library、UTF-8 pointerの長さ・寿命、table layout、配置ディレクトリ、ホストの起動pathを確認してください。Cコンパイルの成功は構文とヘッダーの整合を確認するのみで、埋め込みWGSLのコンパイルや実行時のGPU/ホスト互換性を保証しません。ABI変更時は対応するヘッダーで再ビルドし、異なるSDK版のstruct定義を混在させないでください。
+ロードに失敗した場合は、entry symbolの綴り・版、binary architecture、依存library、UTF-8 pointerの長さ・寿命、table layout、配置ディレクトリ、ホストの起動pathを確認してください。Cコンパイルの成功は構文とヘッダーの整合を確認するのみで、埋め込みSlangのコンパイルや実行時のGPU/ホスト互換性を保証しません。ABI変更時は対応するヘッダーで再ビルドし、異なるSDK版のstruct定義を混在させないでください。
 
 ## License
 

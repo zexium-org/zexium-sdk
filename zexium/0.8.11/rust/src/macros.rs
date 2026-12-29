@@ -26,7 +26,7 @@ macro_rules! export_extension {
     };
 }
 
-/// Exports an Effect plugin entry point (`zexium_effect_entry_v2`).
+/// Exports an Effect plugin entry point (`zexium_effect_entry_abi2`).
 ///
 /// # Example
 /// ```rust,ignore
@@ -36,13 +36,13 @@ macro_rules! export_extension {
 macro_rules! export_effect {
     ($vtable_getter:path) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn zexium_effect_entry_v2() -> *const $crate::effect::EffectVTable {
+        pub unsafe extern "C" fn zexium_effect_entry_abi2() -> *const $crate::effect::EffectVTable {
             $vtable_getter()
         }
     };
 }
 
-/// Exports an Object plugin entry point (`zexium_object_entry_v2`).
+/// Exports an Object plugin entry point (`zexium_object_entry_abi2`).
 ///
 /// # Example
 /// ```rust,ignore
@@ -52,7 +52,7 @@ macro_rules! export_effect {
 macro_rules! export_object {
     ($vtable_getter:path) => {
         #[unsafe(no_mangle)]
-        pub unsafe extern "C" fn zexium_object_entry_v2() -> *const $crate::object::ObjectVTable {
+        pub unsafe extern "C" fn zexium_object_entry_abi2() -> *const $crate::object::ObjectVTable {
             $vtable_getter()
         }
     };

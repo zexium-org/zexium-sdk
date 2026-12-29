@@ -1,9 +1,9 @@
 //! Commonly used types, traits, and macros across all Zexium plugin kinds.
 
 pub use crate::abi::{
-    AcceleratorBackend, AcceleratorHandle, CacheHandle, CacheImageRef, ComputeDispatch,
+    AcceleratorBackend, AcceleratorHandleV2, CacheHandle, CacheImageRef, ComputeDispatch,
     Dimensionality, EffectKind, FfiSlice, ParamKind, ParamSchema, PropertyWriteback, ResourceKind,
-    ResourceRef, Roi, ShaderStage, StrRef, WgslSource, bool_param, check_section_param,
+    ResourceRef, Roi, ShaderStage, SlangSource, StrRef, bool_param, check_section_param,
     color_param, empty_str_ref, enum_param, ffi_slice, float_param, param_schema, path_param,
     str_ref, text_param,
 };

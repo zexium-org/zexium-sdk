@@ -1,7 +1,7 @@
 //! Object plugin API and ergonomic metadata/vtable builders.
 
 pub use crate::abi::{
-    AcceleratorHandle, Dimensionality, FfiSlice, ParamSchema, StrRef, WgslSource,
+    AcceleratorHandleV2, Dimensionality, FfiSlice, ParamSchema, SlangSource, StrRef,
 };
 pub use zexium_object_api::{
     AUDIO_STABLE_ID, CAMERA_STABLE_ID, DEFAULT_PROPERTY_GROUP_ID, ENTRY_SYMBOL, EntryFn,
@@ -53,23 +53,23 @@ pub const fn property_group(id: &'static str, schema: &'static [ParamSchema]) ->
 pub struct ObjectVTableBuilder {
     meta: unsafe extern "C" fn() -> *const ObjectMeta,
     vertex_count: unsafe extern "C" fn() -> u32,
-    wgsl: unsafe extern "C" fn() -> WgslSource,
+    slang: unsafe extern "C" fn() -> SlangSource,
     render: unsafe extern "C" fn(*const RenderContext),
-    read_ref_layer: Option<unsafe extern "C" fn(*const RenderContext, u32) -> *const ()>,
-    setup_accelerator: Option<unsafe extern "C" fn(*const AcceleratorHandle) -> u32>,
+    read_ref_layer: Option<unsafe extern "C" fn(*const RenderContext, u32) -> u32>,
+    setup_accelerator: Option<unsafe extern "C" fn(*const AcceleratorHandleV2) -> u32>,
 }
 
 impl ObjectVTableBuilder {
     pub const fn new(
         meta: unsafe extern "C" fn() -> *const ObjectMeta,
         vertex_count: unsafe extern "C" fn() -> u32,
-        wgsl: unsafe extern "C" fn() -> WgslSource,
+        slang: unsafe extern "C" fn() -> SlangSource,
         render: unsafe extern "C" fn(*const RenderContext),
     ) -> Self {
         Self {
             meta,
             vertex_count,
-            wgsl,
+            slang,
             render,
             read_ref_layer: None,
             setup_accelerator: None,
@@ -77,14 +77,14 @@ impl ObjectVTableBuilder {
     }
     pub const fn read_ref_layer(
         mut self,
-        f: unsafe extern "C" fn(*const RenderContext, u32) -> *const (),
+        f: unsafe extern "C" fn(*const RenderContext, u32) -> u32,
     ) -> Self {
         self.read_ref_layer = Some(f);
         self
     }
     pub const fn setup_accelerator(
         mut self,
-        f: unsafe extern "C" fn(*const AcceleratorHandle) -> u32,
+        f: unsafe extern "C" fn(*const AcceleratorHandleV2) -> u32,
     ) -> Self {
         self.setup_accelerator = Some(f);
         self
@@ -93,7 +93,7 @@ impl ObjectVTableBuilder {
         ObjectVTable {
             meta: self.meta,
             vertex_count: self.vertex_count,
-            wgsl: self.wgsl,
+            slang: self.slang,
             render: self.render,
             read_ref_layer: self.read_ref_layer,
             setup_accelerator: self.setup_accelerator,
@@ -102,8 +102,7 @@ impl ObjectVTableBuilder {
 }
 
 /// A borrowed view of the raw context passed to an object render callback.
-/// The GPU pointers remain opaque; interpreting or dereferencing them requires
-/// the renderer's matching graphics API and is unsafe.
+/// ABI v2 carries no raw GPU pointers; drawing is declared via Slang.
 #[derive(Clone, Copy)]
 pub struct ObjectRenderContext<'a>(&'a RenderContext);
 
@@ -119,12 +118,6 @@ impl<'a> ObjectRenderContext<'a> {
     pub fn version(self) -> u32 {
         self.0.version
     }
-    pub fn render_pass_ptr(self) -> *mut () {
-        self.0.render_pass_ptr
-    }
-    pub fn bind_group_ptr(self) -> *const () {
-        self.0.bind_group_ptr
-    }
     pub fn mvp_matrix(self) -> &'a [f32; 16] {
         &self.0.mvp_matrix
     }
@@ -136,9 +129,6 @@ impl<'a> ObjectRenderContext<'a> {
     }
     pub fn depth_enabled(self) -> bool {
         self.0.depth_enabled
-    }
-    pub fn ref_layer_texture_ptr(self) -> *const () {
-        self.0.ref_layer_texture_ptr
     }
     pub fn ref_layer_texture_count(self) -> u32 {
         self.0.ref_layer_texture_count

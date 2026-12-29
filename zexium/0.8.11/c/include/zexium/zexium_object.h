@@ -22,32 +22,30 @@ typedef struct {
     zexium_ffi_slice_t property_groups; /* slice of zexium_property_group_t */
 } zexium_object_meta_t;
 
+/* ABI v2: no raw backend pointers; drawing is declared via Slang. */
 typedef struct {
     uint32_t version;
-    void* render_pass_ptr;
-    const void* bind_group_ptr;
     uint32_t vertex_count;
     float mvp_matrix[16];
     float opacity;
     bool depth_enabled;
-    const void* ref_layer_texture_ptr;
     uint32_t ref_layer_texture_count;
 } zexium_render_context_t;
 
 typedef struct {
     const zexium_object_meta_t* (*meta)(void);
     uint32_t (*vertex_count)(void);
-    zexium_wgsl_source_t (*wgsl)(void);
+    zexium_slang_source_t (*slang)(void);
     void (*render)(const zexium_render_context_t* ctx);
-    const void* (*read_ref_layer)(const zexium_render_context_t* ctx, uint32_t index);
+    uint32_t (*read_ref_layer)(const zexium_render_context_t* ctx, uint32_t index);
     uint32_t (*setup_accelerator)(const zexium_accelerator_handle_t* accelerator);
 } zexium_object_vtable_t;
 
-#define ZEXIUM_OBJECT_ENTRY_SYMBOL "zexium_object_entry_v2"
+#define ZEXIUM_OBJECT_ENTRY_SYMBOL "zexium_object_entry_abi2"
 typedef const zexium_object_vtable_t* (*zexium_object_entry_fn)(void);
 
 /* Prototype for plugin implementation */
-ZEXIUM_EXPORT const zexium_object_vtable_t* zexium_object_entry_v2(void);
+ZEXIUM_EXPORT const zexium_object_vtable_t* zexium_object_entry_abi2(void);
 
 #ifdef __cplusplus
 }

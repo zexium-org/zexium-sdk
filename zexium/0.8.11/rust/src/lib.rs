@@ -2,7 +2,7 @@
 //!
 //! The official Rust SDK for extending Zexium with:
 //! - **Extensions (Super-Mods)**: Panel descriptors, timeline transactions, canvas overlay data, and file drop handlers. Rendering is host-owned (contixion); the SDK carries no GUI toolkit dependency.
-//! - **Effects**: Hardware-accelerated WGSL video filters, transitions, and audio DSP.
+//! - **Effects**: Hardware-accelerated Slang video filters, transitions, and audio DSP.
 //! - **Objects**: Custom timeline media elements, 2D/3D procedural shapes, and shaders.
 //! - **Easing Engines**: Custom interpolation curves, easing algorithms, and UI curve editors.
 //! - **Expression Engines**: Custom formula parsers, scripting runtimes, and parameter math.
@@ -58,18 +58,18 @@
 //!     "my_effect", "My Custom Effect", "Filter", PARAM_SCHEMA, EffectKind::Image,
 //! ).author("Author").uuid("com.example.my_effect").build();
 //!
-//! static WGSL: &[u8] = b"/* WGSL Shader code */";
+//! static Slang: &[u8] = b"/* Slang Shader code */";
 //! static VTABLE: OnceLock<EffectVTable> = OnceLock::new();
 //!
 //! unsafe extern "C" fn meta() -> *const EffectMeta { &raw const META }
-//! unsafe extern "C" fn wgsl() -> WgslSource { WgslSource { ptr: WGSL.as_ptr(), len: WGSL.len() } }
+//! unsafe extern "C" fn slang() -> SlangSource { SlangSource { ptr: Slang.as_ptr(), len: Slang.len() } }
 //! unsafe extern "C" fn uniform_size() -> u32 { uniform_size_std(PARAM_SCHEMA.len() as u32) }
 //! unsafe extern "C" fn pack_uniform(params_ptr: *const f32, count: u32, out_ptr: *mut u8) {
 //!     unsafe { pack_uniform_std(params_ptr, count, out_ptr) }
 //! }
 //!
 //! pub fn get_vtable() -> *const EffectVTable {
-//!     VTABLE.get_or_init(|| EffectVTableBuilder::new(meta, wgsl, uniform_size, pack_uniform).build())
+//!     VTABLE.get_or_init(|| EffectVTableBuilder::new(meta, slang, uniform_size, pack_uniform).build())
 //! }
 //!
 //! zexium_sdk::export_effect!(get_vtable);

@@ -84,7 +84,7 @@ static inline zexium_ffi_slice_t zexium_ffi_slice_make(const void* ptr, size_t c
     return slice;
 }
 
-typedef zexium_ffi_slice_t zexium_wgsl_source_t;
+typedef zexium_ffi_slice_t zexium_slang_source_t;
 
 typedef struct {
     float x;
@@ -113,13 +113,15 @@ typedef enum {
     ZEXIUM_ACCELERATOR_BACKEND_MOCK   = 5
 } zexium_accelerator_backend_t;
 
-#define ZEXIUM_ACCELERATOR_HANDLE_CURRENT_VERSION 1
+/* ABI v2: raw device/queue pointers are gone. Plugins reference the
+ * host import/export table by id and exchange textures only through
+ * external handles. version=1 plugins are rejected at load. */
+#define ZEXIUM_ACCELERATOR_HANDLE_CURRENT_VERSION 2
 
 typedef struct {
     uint32_t version;
     uint32_t backend_kind;
-    const void* device_ptr;
-    const void* queue_ptr;
+    uint64_t host_table_id;
 } zexium_accelerator_handle_t;
 
 typedef struct {

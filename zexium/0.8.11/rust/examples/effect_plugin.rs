@@ -38,7 +38,7 @@ static VTABLE: OnceLock<EffectVTable> = OnceLock::new();
 unsafe extern "C" fn meta() -> *const EffectMeta {
     &raw const META
 }
-unsafe extern "C" fn wgsl() -> WgslSource {
+unsafe extern "C" fn slang() -> SlangSource {
     ffi_slice(SHADER)
 }
 unsafe extern "C" fn uniform_size() -> u32 {
@@ -49,7 +49,7 @@ unsafe extern "C" fn pack_uniform(params: *const f32, count: u32, out: *mut u8) 
 }
 
 fn vtable() -> *const EffectVTable {
-    VTABLE.get_or_init(|| EffectVTableBuilder::new(meta, wgsl, uniform_size, pack_uniform).build())
+    VTABLE.get_or_init(|| EffectVTableBuilder::new(meta, slang, uniform_size, pack_uniform).build())
 }
 zexium_sdk::export_effect!(vtable);
 

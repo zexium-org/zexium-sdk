@@ -1,9 +1,9 @@
 //! Zexium Shared ABI types and low-level data structures.
 
 pub use zexium_shared_abi::{
-    AcceleratorBackend, AcceleratorHandle, CacheHandle, CacheImageRef, ComputeDispatch,
+    AcceleratorBackend, AcceleratorHandleV2, CacheHandle, CacheImageRef, ComputeDispatch,
     Dimensionality, EffectKind, FfiSlice, ParamKind, ParamRowOwned, ParamSchema, PropertyWriteback,
-    ResourceKind, ResourceRef, Roi, ShaderStage, StrRef, WgslSource, split_enum_options,
+    ResourceKind, ResourceRef, Roi, ShaderStage, SlangSource, StrRef, split_enum_options,
 };
 
 /// Helper function to create a static StrRef from a string literal.

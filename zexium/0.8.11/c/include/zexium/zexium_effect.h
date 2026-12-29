@@ -42,12 +42,12 @@ typedef struct {
 
 typedef struct {
     const zexium_effect_meta_t* (*meta)(void);
-    zexium_wgsl_source_t (*wgsl)(void);
+    zexium_slang_source_t (*slang)(void);
     uint32_t (*uniform_size)(void);
     void (*pack_uniform)(const float* params_ptr, uint32_t count, uint8_t* out_ptr);
     uint32_t (*requires_texture_param)(void);
-    zexium_wgsl_source_t (*vertex_wgsl)(void);
-    zexium_wgsl_source_t (*compute_wgsl)(void);
+    zexium_slang_source_t (*vertex_slang)(void);
+    zexium_slang_source_t (*compute_slang)(void);
     zexium_compute_dispatch_t (*compute_dispatch)(const float* params_ptr, uint32_t count,
         uint32_t width, uint32_t height);
     uint32_t (*custom_render)(const zexium_effect_render_context_t* ctx,
@@ -63,7 +63,7 @@ typedef struct {
     uint32_t (*setup_accelerator)(const zexium_accelerator_handle_t* accelerator);
 } zexium_effect_vtable_t;
 
-#define ZEXIUM_EFFECT_ENTRY_SYMBOL "zexium_effect_entry_v2"
+#define ZEXIUM_EFFECT_ENTRY_SYMBOL "zexium_effect_entry_abi2"
 typedef const zexium_effect_vtable_t* (*zexium_effect_entry_fn)(void);
 
 static inline uint32_t zexium_uniform_size_std(uint32_t count) {
@@ -79,7 +79,7 @@ static inline void zexium_pack_uniform_std(const float* params, uint32_t count, 
 }
 
 /* Prototype for plugin implementation */
-ZEXIUM_EXPORT const zexium_effect_vtable_t* zexium_effect_entry_v2(void);
+ZEXIUM_EXPORT const zexium_effect_vtable_t* zexium_effect_entry_abi2(void);
 
 #ifdef __cplusplus
 }

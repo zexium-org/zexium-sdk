@@ -8,8 +8,8 @@ RustからZexiumのネイティブエフェクト、オブジェクト、イー�
 
 | 種別 | エントリポイント | ロード先 | 備考 |
 |---|---|---|---|
-| Effect | `zexium_effect_entry_v2` | `effects/` | WGSL、GPUリソース、ROI、音声コールバック |
-| Object | `zexium_object_entry_v2` | `objects/` | 標準描画後の追加描画hook |
+| Effect | `zexium_effect_entry_abi2` | `effects/` | Slang、GPUリソース、ROI、音声コールバック |
+| Object | `zexium_object_entry_abi2` | `objects/` | 標準描画後の追加描画hook |
 | Easing engine | `zexium_easing_engine_entry` | `easings/`（実行ファイル基準） | 外部ロード。ホストは現在評価callbackのみ使用 |
 | Expression engine | `zexium_expression_engine_entry` | 外部ライブラリの探索経路なし | ABI/API公開。ホストは組み込み評価器を利用 |
 | Extension | `zexium_extension_create` | `plugins/` | egui UI、メニュー、イベント、編集セッション等。C ABIではない |
@@ -43,7 +43,7 @@ use zexium_sdk::prelude::*;
 
 ## 3. エントリポイントとABI共通規則
 
-Effect/object/easing/expressionのexport macroは、正しいシンボル名の`#[no_mangle] extern "C"`関数を生成します。関数テーブル、metadata、文字列、スライス、WGSLバイト列はロード中および呼び出し中に有効なメモリを指す必要があります。一般に静的データと`OnceLock`でテーブルを保持してください。
+Effect/object/easing/expressionのexport macroは、正しいシンボル名の`#[no_mangle] extern "C"`関数を生成します。関数テーブル、metadata、文字列、スライス、Slangバイト列はロード中および呼び出し中に有効なメモリを指す必要があります。一般に静的データと`OnceLock`でテーブルを保持してください。
 
 ```rust
 static VTABLE: std::sync::OnceLock<EffectVTable> = std::sync::OnceLock::new();
@@ -51,7 +51,7 @@ fn vtable() -> *const EffectVTable { /* VTABLE.get_or_init(...) のアドレス 
 zexium_sdk::export_effect!(vtable);
 ```
 
-`StrRef`と`FfiSlice`はポインターと長さを運ぶFFI型です。非空のslice/stringを作る際は、データが十分な長さで初期化済みであり、ホストが参照する期間中に移動・破棄されないようにします。`WgslSource`はWGSL UTF-8バイト列の`FfiSlice<u8>`です。
+`StrRef`と`FfiSlice`はポインターと長さを運ぶFFI型です。非空のslice/stringを作る際は、データが十分な長さで初期化済みであり、ホストが参照する期間中に移動・破棄されないようにします。`SlangSource`はSlang UTF-8バイト列の`FfiSlice<u8>`です。
 
 エラーコードを返すABI callbackは、通常`0`を成功、非0を失敗として扱います。callbackの引数ポインターは、そのcallback中だけ借用できるものとして扱い、保持したり別スレッドへ渡したりしないでください。ホストから渡された未知の値、空配列、null pointerを検証してください。
 
@@ -73,7 +73,7 @@ ABI kind番号: `Float=0`, `Bool=1`, `Color=2`, `Enum=3`, `Text=4`, `FilePath=5`
 
 ### 5.1 必須callbackと構築
 
-`EffectVTableBuilder::new(meta, wgsl, uniform_size, pack_uniform)`を使います。`EffectMetaBuilder::new(id, name, category, schema, kind)`でmetadataを作り、任意で`.author()`, `.description()`, `.uuid()`, `.dummy()`, `.use_composition_camera()`を設定します。効果種別は`EffectKind::{Image, Audio, Both}`です。
+`EffectVTableBuilder::new(meta, slang, uniform_size, pack_uniform)`を使います。`EffectMetaBuilder::new(id, name, category, schema, kind)`でmetadataを作り、任意で`.author()`, `.description()`, `.uuid()`, `.dummy()`, `.use_composition_camera()`を設定します。効果種別は`EffectKind::{Image, Audio, Both}`です。
 
 ```rust
 static PARAMS: &[EffectParamSchema] = &[
@@ -82,19 +82,19 @@ static PARAMS: &[EffectParamSchema] = &[
 static META: EffectMeta = EffectMetaBuilder::new(
     "com.example.tint", "Tint", "Color", PARAMS, EffectKind::Image,
 ).build();
-static SHADER: &[u8] = include_bytes!("shader.wgsl");
+static SHADER: &[u8] = include_bytes!("shader.slang");
 
 unsafe extern "C" fn meta() -> *const EffectMeta { &raw const META }
-unsafe extern "C" fn wgsl() -> WgslSource { ffi_slice(SHADER) }
+unsafe extern "C" fn slang() -> SlangSource { ffi_slice(SHADER) }
 unsafe extern "C" fn uniform_size() -> u32 { uniform_size_std(PARAMS.len() as u32) }
 unsafe extern "C" fn pack(params: *const f32, count: u32, out: *mut u8) {
     unsafe { pack_uniform_std(params, count, out) }
 }
 ```
 
-`uniform_size_std(n)`は`ceil(n/4)*16` bytesです。`pack_uniform_std`はfloatを先頭からコピーし、16byte単位の残りをzero-fillします。WGSL uniform structのalignment/layoutをこの規則と一致させてください。空入力の場合、出力サイズは0です。
+`uniform_size_std(n)`は`ceil(n/4)*16` bytesです。`pack_uniform_std`はfloatを先頭からコピーし、16byte単位の残りをzero-fillします。Slang uniform structのalignment/layoutをこの規則と一致させてください。空入力の場合、出力サイズは0です。
 
-### 5.2 標準画像effect WGSL
+### 5.2 標準画像effect Slang
 
 必須entry pointは`vs_main`と`fs_main`。group 0のbinding契約:
 
@@ -106,15 +106,15 @@ unsafe extern "C" fn pack(params: *const f32, count: u32, out: *mut u8) {
 | 3 | `texture_2d<f32>` | 補助画像。通常の標準経路ではRandom resource |
 | 4 | `sampler` | 補助画像sampler |
 
-WGSLは実行時にGPU側で検証されます。binding、entry point、uniform layout、出力形式が不一致ならpipeline生成または描画に失敗します。`vertex_wgsl`を設定すると全画面描画のvertex WGSLを差し替えます。
+Slangは実行時にGPU側で検証されます。binding、entry point、uniform layout、出力形式が不一致ならpipeline生成または描画に失敗します。`vertex_slang`を設定すると全画面描画のvertex Slangを差し替えます。
 
 ### 5.3 EffectVTableBuilderのoptional callback
 
 | Builder method | 契約 |
 |---|---|
 | `requires_texture_param(fn)` | texture parameterが必要かを返すホスト向けcallback |
-| `vertex_wgsl(fn)` | 全画面画像passのvertex WGSLを返す |
-| `compute(wgsl, dispatch)` | compute WGSLとdispatch群数を返すcallbackを登録 |
+| `vertex_slang(fn)` | 全画面画像passのvertex Slangを返す |
+| `compute(slang, dispatch)` | compute Slangとdispatch群数を返すcallbackを登録 |
 | `custom_render(fn)` | render contextから任意pixel/compute passを実行 |
 | `calc_roi(fn)` | 入力ROIと時間・downsample値から出力ROIを返す |
 | `is_need_render_frame(fn)` | 0なら当該frameの画像/音声処理をskip。非0で処理 |
@@ -146,15 +146,15 @@ Resource名・画像パスはUTF-8 `StrRef`で指定します。ResourceKindが�
 
 `EffectCache`は`get_image(name)`, `create_image(name,width,height)`, `clear_image(name)`を提供します。keyはeffect instanceと名前で分離されます。サイズを変えると同名imageは再作成されます。clearまたはinstance/device終了時に解放されるため、長期所有権を前提にしないでください。`CacheImageRef.valid == 0`は未確保・失敗を示します。
 
-**Pixel pass:** `exec_pixelshader` WGSLは標準画像WGSLと同じ`vs_main`/`fs_main`、binding 0..4 layoutを使います。最大2個のsourceを渡せます。省略sourceは入力画像とRandomです。targetはObject不可。Named/Temp/CacheまたはFramebufferを使います。targetと同じresourceをsourceにも指定するin-place read/writeは不可です。ROI scissorが適用されます。Framebuffer targetでは入力を先に出力へ保存し、ROI外を保ちます。CPU read/writeの形式は前記RGBA8です。
+**Pixel pass:** `exec_pixelshader` Slangは標準画像Slangと同じ`vs_main`/`fs_main`、binding 0..4 layoutを使います。最大2個のsourceを渡せます。省略sourceは入力画像とRandomです。targetはObject不可。Named/Temp/CacheまたはFramebufferを使います。targetと同じresourceをsourceにも指定するin-place read/writeは不可です。ROI scissorが適用されます。Framebuffer targetでは入力を先に出力へ保存し、ROI外を保ちます。CPU read/writeの形式は前記RGBA8です。
 
-**Compute pass:** `cs_main`を使います。storage target群をbinding `0..N-1`、sampled texture群をその後、uniform bufferを最後に置きます。storage targetはRGBA8Unormで、Object/Framebuffer/Image/Randomは不可。targetと同一resourceをsourceにも指定できません。dispatchのx/y/zはすべて1以上である必要があります。workgroup sizeとdispatch総数が画像範囲を覆うか、WGSL内で境界確認してください。shader側binding番号を引数個数と一致させます。
+**Compute pass:** `cs_main`を使います。storage target群をbinding `0..N-1`、sampled texture群をその後、uniform bufferを最後に置きます。storage targetはRGBA8Unormで、Object/Framebuffer/Image/Randomは不可。targetと同一resourceをsourceにも指定できません。dispatchのx/y/zはすべて1以上である必要があります。workgroup sizeとdispatch総数が画像範囲を覆うか、Slang内で境界確認してください。shader側binding番号を引数個数と一致させます。
 
 ## 6. Object API
 
-`ObjectMetaBuilder::new(stable_id,name,dimensionality,groups)`と`ObjectVTableBuilder::new(meta,vertex_count,wgsl,render)`で作ります。propertyは`property_group(id, schema)`で宣言します。optional callbackは`read_ref_layer`と`setup_accelerator`です。
+`ObjectMetaBuilder::new(stable_id,name,dimensionality,groups)`と`ObjectVTableBuilder::new(meta,vertex_count,slang,render)`で作ります。propertyは`property_group(id, schema)`で宣言します。optional callbackは`read_ref_layer`と`setup_accelerator`です。
 
-Object WGSLは`vs_main`/`fs_main`を実装し、group 0 binding 0にuniformを置きます。ホストの標準layoutは`mvp: mat4x4<f32>, opacity: f32, sides: f32, extrude_depth: f32, pad: f32, fill_color: vec4<f32>`です。頂点IDは`vertex_index`を使います。`vertex_count()`が標準描画頂点数です。
+Object Slangは`vs_main`/`fs_main`を実装し、group 0 binding 0にuniformを置きます。ホストの標準layoutは`mvp: mat4x4<f32>, opacity: f32, sides: f32, extrude_depth: f32, pad: f32, fill_color: vec4<f32>`です。頂点IDは`vertex_index`を使います。`vertex_count()`が標準描画頂点数です。
 
 `render`は標準描画の置き換えではなく、標準描画後に追加drawを行うhookです。通常のobject描画、effect用offscreen object描画、および動画・画像・テキスト専用描画経路から呼ばれます。`RenderContext.vertex_count`はそのhookが描く頂点数です。contextの`render_pass_ptr`と`bind_group_ptr`はcallback中だけ有効なbackend内部pointerで、SDKでは型安全なwgpu参照に変換しません。backendとwgpu ABIを一致させたunsafeコード以外からdereferenceしてはいけません。`ObjectRenderContext`のaccessorはpointerをopaqueなまま返し、MVP、opacity、depth flag、ref-layer情報を読めます。現ホストではref-layer textureは未提供（null/count 0）です。
 
@@ -205,7 +205,7 @@ easings/   easing engine
 plugins/   Rust extension plugin
 ```
 
-ロードに失敗した場合は、entry symbol、ABI版、metadata/sliceの寿命、OSアーキテクチャ、動的ライブラリ依存、WGSL entry/binding、ホストが期待する配置先を確認してください。Native pluginのロード時ログはホスト標準ログへ出ます。effect/object/easing/expressionの共有ABIはC SDKとも対応します。
+ロードに失敗した場合は、entry symbol、ABI版、metadata/sliceの寿命、OSアーキテクチャ、動的ライブラリ依存、Slang entry/binding、ホストが期待する配置先を確認してください。Native pluginのロード時ログはホスト標準ログへ出ます。effect/object/easing/expressionの共有ABIはC SDKとも対応します。
 
 サンプルは`examples/effect_plugin.rs`, `examples/object_plugin.rs`, `examples/extension_plugin.rs`です。crate全体の型チェック例:
 
@@ -213,7 +213,7 @@ plugins/   Rust extension plugin
 cargo check --manifest-path path/to/sdk/zexium/0.8.11/rust/Cargo.toml --all-targets
 ```
 
-このcheckはWGSLをGPUで実行したり、実ホスト上のUI/ABI挙動を保証したりしません。
+このcheckはSlangをGPUで実行したり、実ホスト上のUI/ABI挙動を保証したりしません。
 
 ## 11. ABI移行と安全上の注意
 

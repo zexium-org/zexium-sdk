@@ -1,9 +1,9 @@
 //! Public effect plugin ABI and ergonomic helpers.
 
 pub use crate::abi::{
-    AcceleratorBackend, AcceleratorHandle, CacheHandle, CacheImageRef, ComputeDispatch, EffectKind,
-    FfiSlice, ParamKind, ParamSchema, PropertyWriteback, ResourceKind, ResourceRef, Roi,
-    ShaderStage, StrRef, WgslSource,
+    AcceleratorBackend, AcceleratorHandleV2, CacheHandle, CacheImageRef, ComputeDispatch,
+    EffectKind, FfiSlice, ParamKind, ParamSchema, PropertyWriteback, ResourceKind, ResourceRef,
+    Roi, ShaderStage, SlangSource, StrRef,
 };
 pub use zexium_effect_api::{
     ENTRY_SYMBOL, EffectMeta, EffectParamSchema, EffectRenderContext, EffectVTable, EntryFn,
@@ -85,12 +85,12 @@ impl EffectMetaBuilder {
 /// Builder that initializes every optional callback to `None` and exposes the full ABI.
 pub struct EffectVTableBuilder {
     meta: unsafe extern "C" fn() -> *const EffectMeta,
-    wgsl: unsafe extern "C" fn() -> WgslSource,
+    slang: unsafe extern "C" fn() -> SlangSource,
     uniform_size: unsafe extern "C" fn() -> u32,
     pack_uniform: unsafe extern "C" fn(*const f32, u32, *mut u8),
     requires_texture_param: Option<unsafe extern "C" fn() -> u32>,
-    vertex_wgsl: Option<unsafe extern "C" fn() -> WgslSource>,
-    compute_wgsl: Option<unsafe extern "C" fn() -> WgslSource>,
+    vertex_slang: Option<unsafe extern "C" fn() -> SlangSource>,
+    compute_slang: Option<unsafe extern "C" fn() -> SlangSource>,
     compute_dispatch: Option<unsafe extern "C" fn(*const f32, u32, u32, u32) -> ComputeDispatch>,
     custom_render: Option<unsafe extern "C" fn(*const EffectRenderContext, *const f32, u32) -> u32>,
     calc_roi: Option<unsafe extern "C" fn(Roi, *const f32, u32, i64, f32, f32) -> Roi>,
@@ -99,24 +99,24 @@ pub struct EffectVTableBuilder {
     on_property_edited: Option<unsafe extern "C" fn(*const f32, u32)>,
     on_property_restored: Option<unsafe extern "C" fn(*const f32, u32)>,
     poll_writeback: Option<unsafe extern "C" fn(*mut PropertyWriteback, u32) -> u32>,
-    setup_accelerator: Option<unsafe extern "C" fn(*const AcceleratorHandle) -> u32>,
+    setup_accelerator: Option<unsafe extern "C" fn(*const AcceleratorHandleV2) -> u32>,
 }
 
 impl EffectVTableBuilder {
     pub const fn new(
         meta: unsafe extern "C" fn() -> *const EffectMeta,
-        wgsl: unsafe extern "C" fn() -> WgslSource,
+        slang: unsafe extern "C" fn() -> SlangSource,
         uniform_size: unsafe extern "C" fn() -> u32,
         pack_uniform: unsafe extern "C" fn(*const f32, u32, *mut u8),
     ) -> Self {
         Self {
             meta,
-            wgsl,
+            slang,
             uniform_size,
             pack_uniform,
             requires_texture_param: None,
-            vertex_wgsl: None,
-            compute_wgsl: None,
+            vertex_slang: None,
+            compute_slang: None,
             compute_dispatch: None,
             custom_render: None,
             calc_roi: None,
@@ -132,18 +132,18 @@ impl EffectVTableBuilder {
         self.requires_texture_param = Some(f);
         self
     }
-    pub const fn vertex_wgsl(mut self, f: unsafe extern "C" fn() -> WgslSource) -> Self {
-        self.vertex_wgsl = Some(f);
+    pub const fn vertex_slang(mut self, f: unsafe extern "C" fn() -> SlangSource) -> Self {
+        self.vertex_slang = Some(f);
         self
     }
-    /// Adds a compute WGSL pass. The host uses `cs_main`, RGBA8Unorm storage
+    /// Adds a compute Slang pass. The host uses `cs_main`, RGBA8Unorm storage
     /// targets first, sampled textures next, and the uniform buffer last.
     pub const fn compute(
         mut self,
-        wgsl: unsafe extern "C" fn() -> WgslSource,
+        slang: unsafe extern "C" fn() -> SlangSource,
         dispatch: unsafe extern "C" fn(*const f32, u32, u32, u32) -> ComputeDispatch,
     ) -> Self {
-        self.compute_wgsl = Some(wgsl);
+        self.compute_slang = Some(slang);
         self.compute_dispatch = Some(dispatch);
         self
     }
@@ -195,7 +195,7 @@ impl EffectVTableBuilder {
     }
     pub const fn setup_accelerator(
         mut self,
-        f: unsafe extern "C" fn(*const AcceleratorHandle) -> u32,
+        f: unsafe extern "C" fn(*const AcceleratorHandleV2) -> u32,
     ) -> Self {
         self.setup_accelerator = Some(f);
         self
@@ -203,12 +203,12 @@ impl EffectVTableBuilder {
     pub const fn build(self) -> EffectVTable {
         EffectVTable {
             meta: self.meta,
-            wgsl: self.wgsl,
+            slang: self.slang,
             uniform_size: self.uniform_size,
             pack_uniform: self.pack_uniform,
             requires_texture_param: self.requires_texture_param,
-            vertex_wgsl: self.vertex_wgsl,
-            compute_wgsl: self.compute_wgsl,
+            vertex_slang: self.vertex_slang,
+            compute_slang: self.compute_slang,
             compute_dispatch: self.compute_dispatch,
             custom_render: self.custom_render,
             calc_roi: self.calc_roi,

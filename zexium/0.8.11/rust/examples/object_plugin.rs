@@ -27,7 +27,7 @@ unsafe extern "C" fn meta() -> *const ObjectMeta {
 unsafe extern "C" fn vertex_count() -> u32 {
     3
 }
-unsafe extern "C" fn wgsl() -> WgslSource {
+unsafe extern "C" fn slang() -> SlangSource {
     ffi_slice(SHADER)
 }
 unsafe extern "C" fn render(ctx: *const RenderContext) {
@@ -37,7 +37,7 @@ unsafe extern "C" fn render(ctx: *const RenderContext) {
     }
 }
 fn vtable() -> *const ObjectVTable {
-    VTABLE.get_or_init(|| ObjectVTableBuilder::new(meta, vertex_count, wgsl, render).build())
+    VTABLE.get_or_init(|| ObjectVTableBuilder::new(meta, vertex_count, slang, render).build())
 }
 zexium_sdk::export_object!(vtable);
 
