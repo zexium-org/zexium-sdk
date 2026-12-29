@@ -1,7 +1,7 @@
 //! # Zexium All-In-One SDK (v0.8.11)
 //!
 //! The official Rust SDK for extending Zexium with:
-//! - **Extensions (Super-Mods)**: Custom egui panels, floating windows, timeline transactions, canvas overlays, and file drop handlers.
+//! - **Extensions (Super-Mods)**: Panel descriptors, timeline transactions, canvas overlay data, and file drop handlers. Rendering is host-owned (contixion); the SDK carries no GUI toolkit dependency.
 //! - **Effects**: Hardware-accelerated WGSL video filters, transitions, and audio DSP.
 //! - **Objects**: Custom timeline media elements, 2D/3D procedural shapes, and shaders.
 //! - **Easing Engines**: Custom interpolation curves, easing algorithms, and UI curve editors.
@@ -31,15 +31,13 @@
 //!         Ok(())
 //!     }
 //!
-//!     fn ui(&mut self, panel_id: &str, ui: &mut egui::Ui, ctx: &mut ExtensionContext) {
-//!         if panel_id == "my_tool_panel" {
-//!             ui.label("Hello from Zexium Extension!");
-//!             if ui.button("Create Text Clip").clicked() {
-//!                 if let Some(session) = &mut ctx.edit_session {
-//!                     let _ = session.create_text_object("Hello Zexium", 1, 0, 150);
-//!                 }
+//!     fn on_command(&mut self, command_id: &str, ctx: &mut ExtensionContext) -> Result<(), String> {
+//!         if command_id == "my_tool.create_text" {
+//!             if let Some(session) = &mut ctx.edit_session {
+//!                 let _ = session.create_text_object("Hello Zexium", 1, 0, 150);
 //!             }
 //!         }
+//!         Ok(())
 //!     }
 //! }
 //!
@@ -87,7 +85,6 @@ pub mod object;
 pub mod prelude;
 
 // Re-export third-party crates for convenience
-pub use egui;
 pub use serde;
 pub use serde_json;
 

@@ -1,5 +1,5 @@
-use zexium_sdk::prelude::*;
 use std::sync::OnceLock;
+use zexium_sdk::prelude::*;
 
 static GROUPS: &[PropertyGroup] = &[];
 static META: ObjectMeta = ObjectMetaBuilder::new(

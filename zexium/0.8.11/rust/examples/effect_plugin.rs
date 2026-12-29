@@ -1,5 +1,5 @@
-use zexium_sdk::prelude::*;
 use std::sync::OnceLock;
+use zexium_sdk::prelude::*;
 
 static PARAMS: &[EffectParamSchema] = &[
     float_param("amount", "Amount", 0.0, 1.0, 0.01, 0.5),

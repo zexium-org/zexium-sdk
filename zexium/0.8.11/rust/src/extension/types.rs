@@ -71,9 +71,42 @@ pub struct PanelDescriptor {
     pub placement: PanelPlacement,
 }
 
+/// GUIツールキット非依存の2D座標。描画はホスト（contixion）側の責務。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Pos2 {
+    pub x: f32,
+    pub y: f32,
+}
+
+/// GUIツールキット非依存の矩形（min/max）。
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Rect {
+    pub min: Pos2,
+    pub max: Pos2,
+}
+
+impl Rect {
+    #[must_use]
+    pub fn width(&self) -> f32 {
+        self.max.x - self.min.x
+    }
+
+    #[must_use]
+    pub fn height(&self) -> f32 {
+        self.max.y - self.min.y
+    }
+
+    #[must_use]
+    pub fn center(&self) -> Pos2 {
+        Pos2 {
+            x: (self.min.x + self.max.x) * 0.5,
+            y: (self.min.y + self.max.y) * 0.5,
+        }
+    }
+}
+
 pub struct PreviewOverlayContext<'a> {
-    pub painter: &'a egui::Painter,
-    pub viewport_rect: egui::Rect,
+    pub viewport_rect: Rect,
     pub scene_resolution: [u32; 2],
     pub current_frame: i32,
     pub fps: u32,
@@ -82,7 +115,7 @@ pub struct PreviewOverlayContext<'a> {
 }
 
 impl<'a> PreviewOverlayContext<'a> {
-    pub fn scene_to_screen_pos(&self, scene_x: f32, scene_y: f32) -> egui::Pos2 {
+    pub fn scene_to_screen_pos(&self, scene_x: f32, scene_y: f32) -> Pos2 {
         let sw = self.scene_resolution[0] as f32;
         let sh = self.scene_resolution[1] as f32;
         if sw == 0.0 || sh == 0.0 {
@@ -90,13 +123,13 @@ impl<'a> PreviewOverlayContext<'a> {
         }
         let norm_x = (scene_x + sw * 0.5) / sw;
         let norm_y = (scene_y + sh * 0.5) / sh;
-        egui::pos2(
-            self.viewport_rect.min.x + norm_x * self.viewport_rect.width(),
-            self.viewport_rect.min.y + norm_y * self.viewport_rect.height(),
-        )
+        Pos2 {
+            x: self.viewport_rect.min.x + norm_x * self.viewport_rect.width(),
+            y: self.viewport_rect.min.y + norm_y * self.viewport_rect.height(),
+        }
     }
 
-    pub fn screen_to_scene_pos(&self, screen_pos: egui::Pos2) -> (f32, f32) {
+    pub fn screen_to_scene_pos(&self, screen_pos: Pos2) -> (f32, f32) {
         let sw = self.scene_resolution[0] as f32;
         let sh = self.scene_resolution[1] as f32;
         if self.viewport_rect.width() == 0.0 || self.viewport_rect.height() == 0.0 {
@@ -109,8 +142,7 @@ impl<'a> PreviewOverlayContext<'a> {
 }
 
 pub struct TimelineOverlayContext<'a> {
-    pub painter: &'a egui::Painter,
-    pub timeline_rect: egui::Rect,
+    pub timeline_rect: Rect,
     pub visible_frame_range: (i32, i32),
     pub current_frame: i32,
     pub fps: u32,
@@ -491,8 +523,7 @@ pub trait ExtensionPlugin: Send + Sync {
 
     fn init(&mut self, ctx: &mut ExtensionContext) -> Result<(), String>;
 
-    #[allow(unused_variables)]
-    fn ui(&mut self, panel_id: &str, ui: &mut egui::Ui, ctx: &mut ExtensionContext) {}
+    /// パネル表示はホスト側が `PanelDescriptor` から構築する。拡張はコマンドで操作を受ける。
 
     #[allow(unused_variables)]
     fn on_event(&mut self, event: &ExtensionEvent, ctx: &mut ExtensionContext) {}
