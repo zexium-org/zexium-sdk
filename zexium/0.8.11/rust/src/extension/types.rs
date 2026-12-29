@@ -524,7 +524,6 @@ pub trait ExtensionPlugin: Send + Sync {
     fn init(&mut self, ctx: &mut ExtensionContext) -> Result<(), String>;
 
     /// パネル表示はホスト側が `PanelDescriptor` から構築する。拡張はコマンドで操作を受ける。
-
     #[allow(unused_variables)]
     fn on_event(&mut self, event: &ExtensionEvent, ctx: &mut ExtensionContext) {}
 
