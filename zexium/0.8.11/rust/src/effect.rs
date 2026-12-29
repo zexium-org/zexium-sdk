@@ -7,6 +7,7 @@ pub use crate::abi::{
 };
 pub use zexium_effect_api::{
     ENTRY_SYMBOL, EffectMeta, EffectParamSchema, EffectRenderContext, EffectVTable, EntryFn,
+    audio::{AudioBlock, AudioProcessor, AudioVTable, Block},
     pack_uniform_std, uniform_size_std,
 };
 
@@ -95,7 +96,7 @@ pub struct EffectVTableBuilder {
     custom_render: Option<unsafe extern "C" fn(*const EffectRenderContext, *const f32, u32) -> u32>,
     calc_roi: Option<unsafe extern "C" fn(Roi, *const f32, u32, i64, f32, f32) -> Roi>,
     is_need_render_frame: Option<unsafe extern "C" fn(*const f32, u32, i64) -> u32>,
-    process_audio: Option<unsafe extern "C" fn(*mut f32, u32, *const f32, u32) -> u32>,
+    audio: Option<&'static AudioVTable>,
     on_property_edited: Option<unsafe extern "C" fn(*const f32, u32)>,
     on_property_restored: Option<unsafe extern "C" fn(*const f32, u32)>,
     poll_writeback: Option<unsafe extern "C" fn(*mut PropertyWriteback, u32) -> u32>,
@@ -121,7 +122,7 @@ impl EffectVTableBuilder {
             custom_render: None,
             calc_roi: None,
             is_need_render_frame: None,
-            process_audio: None,
+            audio: None,
             on_property_edited: None,
             on_property_restored: None,
             poll_writeback: None,
@@ -171,11 +172,8 @@ impl EffectVTableBuilder {
         self.is_need_render_frame = Some(f);
         self
     }
-    pub const fn process_audio(
-        mut self,
-        f: unsafe extern "C" fn(*mut f32, u32, *const f32, u32) -> u32,
-    ) -> Self {
-        self.process_audio = Some(f);
+    pub const fn audio(mut self, table: &'static AudioVTable) -> Self {
+        self.audio = Some(table);
         self
     }
     pub const fn on_property_edited(mut self, f: unsafe extern "C" fn(*const f32, u32)) -> Self {
@@ -213,7 +211,7 @@ impl EffectVTableBuilder {
             custom_render: self.custom_render,
             calc_roi: self.calc_roi,
             is_need_render_frame: self.is_need_render_frame,
-            process_audio: self.process_audio,
+            audio: self.audio,
             on_property_edited: self.on_property_edited,
             on_property_restored: self.on_property_restored,
             poll_writeback: self.poll_writeback,

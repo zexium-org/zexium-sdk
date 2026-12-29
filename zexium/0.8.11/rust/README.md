@@ -118,13 +118,13 @@ Slangは実行時にGPU側で検証されます。binding、entry point、unifor
 | `custom_render(fn)` | render contextから任意pixel/compute passを実行 |
 | `calc_roi(fn)` | 入力ROIと時間・downsample値から出力ROIを返す |
 | `is_need_render_frame(fn)` | 0なら当該frameの画像/音声処理をskip。非0で処理 |
-| `process_audio(fn)` | in-placeのmono `f32` sample列を処理。ステレオは左右別callback |
+| `audio(&AudioVTable)` | 状態の生成・処理・破棄。ステレオの `f32` ブロックをその場で処理 |
 | `on_property_edited(fn)` | 通常の値編集/writeback適用時に呼び出す |
 | `on_property_restored(fn)` | history restore時に呼び出す。redoはedited通知 |
 | `poll_writeback(fn)` | plugin側からproperty writebackをホストへ返す |
 | `setup_accelerator(fn)` | accelerator handleを使う初期化hook |
 
-`calc_roi`は画像effect chainのfragment描画範囲を制限します。downsample値はこのホストで1.0です。ROI外は既存出力を維持し、ROIが空ならpixel passを描きません。時間引数はlayer time in microsecondsです。`is_need_render_frame`は画像と音声で呼ばれますが、callbackの戻り値が0なら処理を省略します。音声sampleは`[-1,1]`を想定したmono bufferで、pluginがその場で書き換えます。非0のprocess_audio結果はエラーとしてログに記録されます。
+`calc_roi`は画像effect chainのfragment描画範囲を制限します。downsample値はこのホストで1.0です。ROI外は既存出力を維持し、ROIが空ならpixel passを描きません。時間引数はlayer time in microsecondsです。`is_need_render_frame`は画像で呼ばれ、callbackの戻り値が0なら処理を省略します。音声sampleは`[-1,1]`を想定したステレオbufferで、pluginがその場で書き換えます。状態はクリップとeffectの組ごとにhostが1つ作り、再生位置が飛ぶと作り直します。通常は`audio_effect!`で定義します。非0の戻り値はエラーとしてログに記録されます。
 
 `PropertyWriteback`のkeyはschema keyに対応する文字列、valueはfloat、`is_user_action`はユーザー操作として履歴化するかを示します。writeback件数が出力capacityを超えないようにし、keyメモリを呼び出し中有効にしてください。
 
