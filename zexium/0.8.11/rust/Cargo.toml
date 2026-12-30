@@ -7,10 +7,10 @@ license = "GPL-3.0"
 authors = ["Zexium Core Team"]
 
 [dependencies]
-zexium-shared-abi = { path = "../../../../crates/core/shared-abi" }
-zexium-object-api = { path = "../../../../crates/object/api" }
-zexium-effect-api = { path = "../../../../crates/effect/api" }
-zexium-easing-api = { path = "../../../../crates/easing/api" }
-zexium-expression-api = { path = "../../../../crates/expression/api" }
+zexium-shared-abi = { path = "../../../../crates/api/abi" }
+zexium-object-api = { path = "../../../../crates/api/object" }
+zexium-effect-api = { path = "../../../../crates/api/effect" }
+zexium-easing-api = { path = "../../../../crates/api/easing" }
+zexium-expression-api = { path = "../../../../crates/api/expression" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
