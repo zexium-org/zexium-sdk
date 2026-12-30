@@ -1,5 +1,5 @@
 /**
- * sample_extension.c - Example Zexium Extension / AviUtl2 Common Plugin in C
+ * sample_extension.c - Example Zexium Extension in C
  *
  * Demonstrates a native C extension plugin interacting with Zexium host services.
  */

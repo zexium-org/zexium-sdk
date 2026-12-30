@@ -28,8 +28,8 @@ pub use crate::expression::{
 pub use crate::extension::{
     CommandDescriptor, EditSession, EffectInfo, ExtensionContext, ExtensionEvent,
     ExtensionMetadata, ExtensionPlugin, FileDropDescriptor, MenuBarSection, MenuItemDescriptor,
-    MenuLocation, ObjectInfo, PanelDescriptor, PanelPlacement, PreviewOverlayContext,
-    ProjectStorage, TimelineOverlayContext,
+    MenuLocation, ObjectInfo, OverlayShape, PanelDescriptor, PreviewOverlayContext, ProjectStorage,
+    TimelineOverlayContext,
 };
 
 pub use crate::{

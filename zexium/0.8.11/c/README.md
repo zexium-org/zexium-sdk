@@ -13,11 +13,11 @@ include/zexium/zexium_effect.h       effect vtable、render context、uniform he
 include/zexium/zexium_object.h       object vtableと追加描画context
 include/zexium/zexium_easing.h       easing engine vtable
 include/zexium/zexium_expression.h   expression engine vtable
-include/zexium/zexium_extension.h    C Common extensionとAviUtl2互換宣言
+include/zexium/zexium_extension.h    C extensionの宣言
 examples/                             effect/object/extensionの例
 ```
 
-`zexium_extension.h`はAviUtl2互換宣言も含みますが、ZexiumのC loaderが現在ロードするC extension契約は`zexium_c_extension_entry`が返す`zexium_common_plugin_table_t`です。Cから利用できるのはinit/exit/Tools commandおよびhost log/notification callbackです。Rust SDKのdockable panel、egui UI、EditSession、Lua関数、overlay等をこのC tableが提供するわけではありません。
+ZexiumのC loaderがロードするC extension契約は`zexium_c_extension_entry`が返す`zexium_common_plugin_table_t`です。Cから利用できるのはinit/exit/Tools commandおよびhost log/notification callbackです。Rust SDKのpanel、EditSession、overlay等をこのC tableが提供するわけではありません。
 
 ## 2. Build
 
@@ -146,9 +146,9 @@ ABIはSDKで宣言されていますが、Zexium v0.8.11には外部expression�
 
 ## 9. C Common extension
 
-Zexiumの現行C extension adapterは`zexium_c_extension_entry()`をロードし、`zexium_common_plugin_table_t.struct_size`を検証します。`plugin_id`は非空のNUL終端文字列である必要があり、他のmetadata文字列はnullでも構いません。`init(host)`が0を返すと成功、非0で初期化を拒否します。`command`が存在する場合、ホストはplugin名を冠したTools/Pluginsメニュー項目を1つ登録し、選択時に`command(command_id)`を呼び出します。`exit()`は初期化済みpluginがunloadされる際に実行されます。command/exitの非0戻り値は、状況に応じてエラー扱いまたはshutdown時に無視されます。
+Zexiumの現行C extension adapterは`zexium_c_extension_entry()`をロードし、`zexium_common_plugin_table_t.struct_size`を検証します。`plugin_id`は非空のNUL終端文字列である必要があり、他のmetadata文字列はnullでも構いません。`init(host)`が0を返すと成功、非0で初期化を拒否します。`command`が存在する場合、ホストはplugin名を冠したTools/Pluginsメニュー項目を1つ登録し、選択時に`command(command_id)`を呼び出します。`exit()`は初期化済みpluginがunloadされる際に実行されます。command/exitの非0戻り値はエラーです。
 
-`zexium_host_app_table_t`は`show_toast`, `log_info`, `log_error`を供給します。現行adapterでは、これらのcallbackはホストのログ出力に書き込まれます（toastは通知レベルのログであり、グラフィカルなポップアップは想定しないでください）。この基本tableは、panel、file drop、timeline編集、Lua、AviUtl2 ABIに関するC宣言をZexiumの対応機能に接続しません。それらのより高機能なnative extension APIはRust SDKでのみ利用できます。
+`zexium_host_app_table_t`は`show_toast`, `log_info`, `log_error`を供給します。現行adapterでは、これらのcallbackはホストのログ出力に書き込まれます（toastは通知レベルのログであり、グラフィカルなポップアップは想定しないでください）。この基本tableは、panel、file drop、timeline編集を提供しません。それらのより高機能なnative extension APIはRust SDKでのみ利用できます。
 
 ## 10. Examples、install、troubleshooting
 

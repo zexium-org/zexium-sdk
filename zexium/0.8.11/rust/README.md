@@ -12,7 +12,7 @@ RustからZexiumのネイティブエフェクト、オブジェクト、イー�
 | Object | `zexium_object_entry_abi2` | `objects/` | 標準描画後の追加描画hook |
 | Easing engine | `zexium_easing_engine_entry` | `easings/`（実行ファイル基準） | 外部ロード。ホストは現在評価callbackのみ使用 |
 | Expression engine | `zexium_expression_engine_entry` | 外部ライブラリの探索経路なし | ABI/API公開。ホストは組み込み評価器を利用 |
-| Extension | `zexium_extension_create` | `plugins/` | egui UI、メニュー、イベント、編集セッション等。C ABIではない |
+| Extension | `zexium_extension_create` | `plugins/` | パネル、メニュー、イベント、編集セッション、重ね描き。C ABIではない |
 
 effect/object/easingの既定ディレクトリは実行ファイルの隣（macOSではResources配置を優先）です。Rust extensionの`plugins/`は起動時作業ディレクトリからの相対パスです。ネイティブ効果・オブジェクト・イージングでは `.so`, `.dylib`, `.dll` が探索対象です。拡張ローダーはネイティブライブラリを `plugins/` から読みます。
 
@@ -162,19 +162,15 @@ Object Slangは`vs_main`/`fs_main`を実装し、group 0 binding 0にuniformを�
 
 Rust extensionは`ExtensionPlugin: Send + Sync`を実装して`export_extension!`で`zexium_extension_create`をexportします。entryはRust trait objectを返すため、C/C++や別Rust ABIとの互換を意味しません。
 
-必須methodは`metadata()`と`init(ctx)`です。optional hookは`ui`, `on_event`, `on_command`, `on_file_drop`, `draw_preview_overlay`, `draw_timeline_overlay`, `shutdown`です。現ホストは`shutdown`をunload時に呼び出しません。外部resource cleanupはDrop等で行い、このhookに依存しないでください。`init`で各UI/command/drop/script登録を行います。
+必須methodは`metadata()`と`init(ctx)`です。optional hookは`on_event`, `on_command`, `on_file_drop`, `draw_preview_overlay`, `draw_timeline_overlay`, `shutdown`です。`init`でpanel/menu/command/dropを登録します。`shutdown`は終了時に呼ばれます。
 
-- **Panel**: `PanelDescriptor { id, title, default_size, default_open, placement }`。placementはFloatingWindow/Dockable/Sidebar。`ui(panel_id, egui::Ui, ctx)`でUIを描画します。
-- **Menu/command**: MenuItemDescriptorは表示項目とcommand_idを結びます。CommandDescriptorは名前・説明・shortcut hintを登録します。実行時は`on_command`が呼ばれます。MenuLocationはmenu bar、Import/Export、timeline layer/clip context、property item contextを定義しますが、現ホストUIで表示に接続された箇所は画面ごとに限定されています。全variantが実画面に表示される保証はありません。pluginはcommand IDを照合し、自分宛でないcommandに成功を返さないでください。
-- **EditSession**: `ExtensionContext.edit_session`がSomeの時のみ利用できます。ProjectInfo、cursor/selection、object/effect/property query、create/move/resize/delete/duplicate object、effect追加/削除/enable、parameter更新、scene作成/切替を提供します。変更APIは`Result`を返すため、無視せず失敗を処理してください。セッションがないイベントでtimeline変更を行う前提にしないでください。
-- **ProjectStorage**: string/JSON/bytesをkey-valueで保持します。project保存に含める用途です。機密情報・大容量素材の格納場所ではありません。
-- **File drop**: FileDropDescriptorで拡張子を登録します。`on_file_drop(path,layer,frame,ctx)`のtrueはpluginが処理を引き受けたことを示します。
-- **Event/toast**: `on_event`でhostからdispatchされたproject/frame/scene/selection/object/file-drop/custom eventを受けます。`broadcast_event(name,json)`はExtensionContext内のoutgoing queueにcustom eventを追加しますが、v0.8.11 managerはこのqueueを他pluginへdispatchしていません。plugin間broadcastとしてはまだ利用できません。`show_toast`はExtensionManagerの通知文字列queueへ追加しますが、v0.8.11ではGUI toast表示側のconsumerがありません。画面通知としては利用できません。
-- **Preview overlay**: `PreviewOverlayContext.painter`でegui描画し、`scene_to_screen_pos` / `screen_to_scene_pos`でscene座標を変換します。
-- **Timeline overlay**: painter、可視frame、frame-to-x/layer-to-y変換、selection等を使います。
-- **Lua関数**: `register_script_function`で一意な関数名を登録します。引数は`ScriptArgs`、値型はNil/Boolean/Integer/Number/String、戻り値は複数`ScriptValue`またはerror文字列です。整数と数値のaccessor間では変換されます。
-
-ExtensionContextはcallback中だけ借用します。借用中のsession/contextを保存したり別スレッドへ移したりしないでください。UI hookはホストのUI更新中に呼ばれます。
+- **Panel**: `PanelDescriptor { id, title, command_ids }`。ホストはコマンド名のボタンを並べたパネルを表示し、「プラグイン」メニューで開閉します。
+- **Menu/command**: `MenuItemDescriptor { location, label, command_id }`は表示位置と`command_id`を結びます。`CommandDescriptor { id, name, default_shortcut }`は名前とショートカットを登録します。`on_command`は、その`command_id`を登録した拡張だけに届きます。
+- **EditSession**: `ExtensionContext.edit_session`がSomeの時に利用できます。変更は本体の操作と同じ経路を通り、1回の呼び出しが1件の「元に戻す」になります。
+- **ProjectStorage**: string/JSON/bytesをkey-valueで保持し、プロジェクト保存時に`extensions.json`へ書き出します。
+- **File drop**: `FileDropDescriptor`で拡張子を登録します。ドロップと「ファイル > 読み込み」の両方から`on_file_drop`が呼ばれ、`true`は拡張が処理を引き受けたことを示します。
+- **Event/toast**: `on_event`はproject/frame/playback/scene/selection/object/file-drop/customイベントを受けます。`broadcast_event(name, json)`は全拡張へ`Custom`を配送します。`show_toast`はステータスバーへ表示します。
+- **Overlay**: `draw_preview_overlay`と`draw_timeline_overlay`は`shapes`へ`OverlayShape`(Line/Rect/Text)を追加します。
 
 ## 8. Easing engine ABI
 

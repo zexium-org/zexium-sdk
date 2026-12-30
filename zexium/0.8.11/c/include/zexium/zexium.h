@@ -7,7 +7,7 @@
  * - Custom 2D/3D Objects (zexium_object.h)
  * - Easing Interpolation Curves (zexium_easing.h)
  * - Expression Engines (zexium_expression.h)
- * - Extensions & AviUtl2 Compatibility (zexium_extension.h)
+ * - Extensions (zexium_extension.h)
  */
 
 #ifndef ZEXIUM_H

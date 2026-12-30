@@ -29,9 +29,9 @@ pub enum MenuLocation {
     MenuBar(MenuBarSection),
     Import,
     Export,
-    TimelineLayerContext,
-    TimelineClipContext,
-    PropertyItemContext,
+    TimelineLayer,
+    TimelineClip,
+    PropertyItem,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -44,31 +44,20 @@ pub enum MenuBarSection {
     Custom(String),
 }
 
+/// メニュー項目。選ぶと `command_id` が `on_command` へ届く。
 #[derive(Clone, Debug)]
 pub struct MenuItemDescriptor {
-    pub id: String,
     pub location: MenuLocation,
     pub label: String,
-    pub shortcut_hint: Option<String>,
     pub command_id: String,
-    pub enabled: bool,
-    pub checked: Option<bool>,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum PanelPlacement {
-    FloatingWindow,
-    Dockable,
-    Sidebar,
-}
-
-#[derive(Clone, Debug, Serialize, Deserialize)]
+/// コマンドのボタンを並べるパネル。ボタン名は `CommandDescriptor::name`。
+#[derive(Clone, Debug)]
 pub struct PanelDescriptor {
     pub id: String,
     pub title: String,
-    pub default_size: [f32; 2],
-    pub default_open: bool,
-    pub placement: PanelPlacement,
+    pub command_ids: Vec<String>,
 }
 
 /// GUIツールキット非依存の2D座標。描画はホスト（contixion）側の責務。
@@ -105,6 +94,26 @@ impl Rect {
     }
 }
 
+/// 重ね描きの図形。座標はホストが渡す矩形と同じ画面座標。色は RGBA。
+#[derive(Clone, Debug, PartialEq)]
+pub enum OverlayShape {
+    Line {
+        from: Pos2,
+        to: Pos2,
+        color: [u8; 4],
+    },
+    Rect {
+        rect: Rect,
+        color: [u8; 4],
+        filled: bool,
+    },
+    Text {
+        pos: Pos2,
+        text: String,
+        color: [u8; 4],
+    },
+}
+
 pub struct PreviewOverlayContext<'a> {
     pub viewport_rect: Rect,
     pub scene_resolution: [u32; 2],
@@ -112,9 +121,10 @@ pub struct PreviewOverlayContext<'a> {
     pub fps: u32,
     pub is_playing: bool,
     pub selected_object_ids: &'a [usize],
+    pub shapes: Vec<OverlayShape>,
 }
 
-impl<'a> PreviewOverlayContext<'a> {
+impl PreviewOverlayContext<'_> {
     pub fn scene_to_screen_pos(&self, scene_x: f32, scene_y: f32) -> Pos2 {
         let sw = self.scene_resolution[0] as f32;
         let sh = self.scene_resolution[1] as f32;
@@ -150,6 +160,7 @@ pub struct TimelineOverlayContext<'a> {
     pub selected_object_ids: &'a [usize],
     pub frame_to_x: &'a dyn Fn(i32) -> f32,
     pub layer_to_y: &'a dyn Fn(i32) -> f32,
+    pub shapes: Vec<OverlayShape>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -253,6 +264,11 @@ impl ProjectStorage {
         self.bytes.remove(key);
     }
 
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.strings.is_empty() && self.json_blobs.is_empty() && self.bytes.is_empty()
+    }
+
     pub fn clear(&mut self) {
         self.strings.clear();
         self.json_blobs.clear();
@@ -349,7 +365,6 @@ pub trait EditSession {
     ) -> Result<(), String>;
     fn resize_object(&mut self, id: usize, new_duration: i32) -> Result<(), String>;
     fn delete_object(&mut self, id: usize) -> Result<(), String>;
-    fn duplicate_object(&mut self, id: usize) -> Result<usize, String>;
 
     fn add_effect(&mut self, object_id: usize, effect_id: &str) -> Result<usize, String>;
     fn remove_effect(&mut self, object_id: usize, effect_idx: usize) -> Result<(), String>;
@@ -386,81 +401,11 @@ pub trait EditSession {
     fn switch_scene(&mut self, scene_id: i32) -> Result<(), String>;
 }
 
-/// スクリプトから渡される引数、または関数が返す値。
-#[derive(Clone, Debug)]
-pub enum ScriptValue {
-    Nil,
-    Boolean(bool),
-    Integer(i64),
-    Number(f64),
-    String(String),
-}
-
-/// スクリプト関数の引数リストへの読み取り専用アクセス。
-#[derive(Clone, Copy)]
-pub struct ScriptArgs<'a> {
-    values: &'a [ScriptValue],
-}
-
-impl<'a> ScriptArgs<'a> {
-    pub fn new(values: &'a [ScriptValue]) -> Self {
-        Self { values }
-    }
-
-    pub fn len(&self) -> usize {
-        self.values.len()
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.values.is_empty()
-    }
-
-    pub fn get_integer(&self, index: usize) -> Option<i64> {
-        match self.values.get(index) {
-            Some(ScriptValue::Integer(v)) => Some(*v),
-            Some(ScriptValue::Number(v)) => Some(*v as i64),
-            _ => None,
-        }
-    }
-
-    pub fn get_number(&self, index: usize) -> Option<f64> {
-        match self.values.get(index) {
-            Some(ScriptValue::Number(v)) => Some(*v),
-            Some(ScriptValue::Integer(v)) => Some(*v as f64),
-            _ => None,
-        }
-    }
-
-    pub fn get_string(&self, index: usize) -> Option<&str> {
-        match self.values.get(index) {
-            Some(ScriptValue::String(v)) => Some(v.as_str()),
-            _ => None,
-        }
-    }
-
-    pub fn get_boolean(&self, index: usize) -> Option<bool> {
-        match self.values.get(index) {
-            Some(ScriptValue::Boolean(v)) => Some(*v),
-            _ => None,
-        }
-    }
-}
-
-/// スクリプトから呼び出される関数。戻り値の `Ok` は結果値の並び、`Err` はエラーメッセージ。
-pub type ScriptFn = fn(&ScriptArgs) -> Result<Vec<ScriptValue>, String>;
-
-/// スクリプトへ公開する関数の登録単位。`name` はLua側から見える識別子。
-#[derive(Clone, Copy)]
-pub struct ScriptFunctionDescriptor {
-    pub name: &'static str,
-    pub func: ScriptFn,
-}
-
+/// 拡張が受け付ける操作。`default_shortcut` は "Ctrl+Shift+P" の形式。
 #[derive(Clone, Debug)]
 pub struct CommandDescriptor {
     pub id: String,
     pub name: String,
-    pub description: String,
     pub default_shortcut: Option<String>,
 }
 
@@ -478,7 +423,6 @@ pub struct ExtensionContext<'a, 's> {
     pub registered_menus: &'a mut Vec<MenuItemDescriptor>,
     pub registered_commands: &'a mut Vec<CommandDescriptor>,
     pub registered_file_drops: &'a mut Vec<FileDropDescriptor>,
-    pub registered_script_functions: &'a mut Vec<ScriptFunctionDescriptor>,
     pub toast_messages: &'a mut Vec<String>,
     pub outgoing_events: &'a mut Vec<ExtensionEvent>,
 }
@@ -500,11 +444,6 @@ impl ExtensionContext<'_, '_> {
         self.registered_file_drops.push(descriptor);
     }
 
-    /// スクリプト(Lua)から呼び出せる関数を登録する。`name` はプラグイン間で一意である必要がある。
-    pub fn register_script_function(&mut self, descriptor: ScriptFunctionDescriptor) {
-        self.registered_script_functions.push(descriptor);
-    }
-
     pub fn show_toast(&mut self, message: impl Into<String>) {
         self.toast_messages.push(message.into());
     }
@@ -523,42 +462,35 @@ pub trait ExtensionPlugin: Send + Sync {
 
     fn init(&mut self, ctx: &mut ExtensionContext) -> Result<(), String>;
 
-    /// パネル表示はホスト側が `PanelDescriptor` から構築する。拡張はコマンドで操作を受ける。
-    #[allow(unused_variables)]
-    fn on_event(&mut self, event: &ExtensionEvent, ctx: &mut ExtensionContext) {}
+    fn on_event(&mut self, _event: &ExtensionEvent, _ctx: &mut ExtensionContext) {}
 
-    #[allow(unused_variables)]
-    fn on_command(&mut self, command_id: &str, ctx: &mut ExtensionContext) -> Result<(), String> {
+    fn on_command(&mut self, _command_id: &str, _ctx: &mut ExtensionContext) -> Result<(), String> {
         Ok(())
     }
 
-    #[allow(unused_variables)]
     fn on_file_drop(
         &mut self,
-        path: &str,
-        layer: i32,
-        frame: i32,
-        ctx: &mut ExtensionContext,
+        _path: &str,
+        _layer: i32,
+        _frame: i32,
+        _ctx: &mut ExtensionContext,
     ) -> bool {
         false
     }
 
-    #[allow(unused_variables)]
     fn draw_preview_overlay(
         &mut self,
-        overlay: &mut PreviewOverlayContext,
-        ctx: &mut ExtensionContext,
+        _overlay: &mut PreviewOverlayContext,
+        _ctx: &mut ExtensionContext,
     ) {
     }
 
-    #[allow(unused_variables)]
     fn draw_timeline_overlay(
         &mut self,
-        overlay: &mut TimelineOverlayContext,
-        ctx: &mut ExtensionContext,
+        _overlay: &mut TimelineOverlayContext,
+        _ctx: &mut ExtensionContext,
     ) {
     }
 
-    #[allow(unused_variables)]
-    fn shutdown(&mut self, ctx: &mut ExtensionContext) {}
+    fn shutdown(&mut self, _ctx: &mut ExtensionContext) {}
 }

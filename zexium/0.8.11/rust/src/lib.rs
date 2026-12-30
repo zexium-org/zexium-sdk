@@ -24,9 +24,7 @@
 //!         ctx.register_panel(PanelDescriptor {
 //!             id: "my_tool_panel".to_owned(),
 //!             title: "My Tool".to_owned(),
-//!             default_size: [300.0, 200.0],
-//!             default_open: true,
-//!             placement: PanelPlacement::FloatingWindow,
+//!             command_ids: vec!["my_tool.create_text".to_owned()],
 //!         });
 //!         Ok(())
 //!     }
