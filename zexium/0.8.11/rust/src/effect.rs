@@ -8,7 +8,9 @@ pub use crate::abi::{
 pub use zexium_effect_api::{
     ENTRY_SYMBOL, EffectMeta, EffectParamSchema, EffectRenderContext, EffectVTable, EntryFn,
     audio::{AudioBlock, AudioProcessor, AudioVTable, Block},
-    pack_uniform_std, uniform_size_std,
+    pack_uniform_std,
+    placement::{Placement, PlacementFn},
+    uniform_size_std,
 };
 
 /// Const-friendly builder for effect metadata.
@@ -97,6 +99,7 @@ pub struct EffectVTableBuilder {
     calc_roi: Option<unsafe extern "C" fn(Roi, *const f32, u32, i64, f32, f32) -> Roi>,
     is_need_render_frame: Option<unsafe extern "C" fn(*const f32, u32, i64) -> u32>,
     audio: Option<&'static AudioVTable>,
+    placement: Option<PlacementFn>,
     on_property_edited: Option<unsafe extern "C" fn(*const f32, u32)>,
     on_property_restored: Option<unsafe extern "C" fn(*const f32, u32)>,
     poll_writeback: Option<unsafe extern "C" fn(*mut PropertyWriteback, u32) -> u32>,
@@ -123,6 +126,7 @@ impl EffectVTableBuilder {
             calc_roi: None,
             is_need_render_frame: None,
             audio: None,
+            placement: None,
             on_property_edited: None,
             on_property_restored: None,
             poll_writeback: None,
@@ -176,6 +180,10 @@ impl EffectVTableBuilder {
         self.audio = Some(table);
         self
     }
+    pub const fn placement(mut self, f: PlacementFn) -> Self {
+        self.placement = Some(f);
+        self
+    }
     pub const fn on_property_edited(mut self, f: unsafe extern "C" fn(*const f32, u32)) -> Self {
         self.on_property_edited = Some(f);
         self
@@ -212,6 +220,7 @@ impl EffectVTableBuilder {
             calc_roi: self.calc_roi,
             is_need_render_frame: self.is_need_render_frame,
             audio: self.audio,
+            placement: self.placement,
             on_property_edited: self.on_property_edited,
             on_property_restored: self.on_property_restored,
             poll_writeback: self.poll_writeback,
