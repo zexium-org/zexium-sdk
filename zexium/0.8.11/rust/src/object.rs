@@ -18,6 +18,7 @@ pub struct ObjectMetaBuilder {
 }
 
 impl ObjectMetaBuilder {
+    #[must_use]
     pub const fn new(
         stable_id: &'static str,
         name: &'static str,
@@ -31,6 +32,7 @@ impl ObjectMetaBuilder {
             groups: FfiSlice::from_static(groups),
         }
     }
+    #[must_use]
     pub const fn build(self) -> ObjectMeta {
         ObjectMeta {
             stable_id: StrRef::from_str(self.stable_id),
@@ -42,6 +44,7 @@ impl ObjectMetaBuilder {
 }
 
 /// Creates a property group backed by a static schema slice.
+#[must_use]
 pub const fn property_group(id: &'static str, schema: &'static [ParamSchema]) -> PropertyGroup {
     PropertyGroup {
         group_id: StrRef::from_str(id),
@@ -75,6 +78,7 @@ impl ObjectVTableBuilder {
             setup_accelerator: None,
         }
     }
+    #[must_use]
     pub const fn read_ref_layer(
         mut self,
         f: unsafe extern "C" fn(*const RenderContext, u32) -> u32,
@@ -82,6 +86,7 @@ impl ObjectVTableBuilder {
         self.read_ref_layer = Some(f);
         self
     }
+    #[must_use]
     pub const fn setup_accelerator(
         mut self,
         f: unsafe extern "C" fn(*const AcceleratorHandleV2) -> u32,
@@ -89,6 +94,7 @@ impl ObjectVTableBuilder {
         self.setup_accelerator = Some(f);
         self
     }
+    #[must_use]
     pub const fn build(self) -> ObjectVTable {
         ObjectVTable {
             meta: self.meta,
@@ -109,28 +115,36 @@ pub struct ObjectRenderContext<'a>(&'a RenderContext);
 impl<'a> ObjectRenderContext<'a> {
     /// # Safety
     /// `raw` must be a valid context for the duration of `'a`.
-    pub unsafe fn from_raw(raw: &'a RenderContext) -> Self {
+    #[must_use]
+    pub const unsafe fn from_raw(raw: &'a RenderContext) -> Self {
         Self(raw)
     }
-    pub fn raw(self) -> &'a RenderContext {
+    #[must_use]
+    pub const fn raw(self) -> &'a RenderContext {
         self.0
     }
-    pub fn version(self) -> u32 {
+    #[must_use]
+    pub const fn version(self) -> u32 {
         self.0.version
     }
-    pub fn mvp_matrix(self) -> &'a [f32; 16] {
+    #[must_use]
+    pub const fn mvp_matrix(self) -> &'a [f32; 16] {
         &self.0.mvp_matrix
     }
-    pub fn vertex_count(self) -> u32 {
+    #[must_use]
+    pub const fn vertex_count(self) -> u32 {
         self.0.vertex_count
     }
-    pub fn opacity(self) -> f32 {
+    #[must_use]
+    pub const fn opacity(self) -> f32 {
         self.0.opacity
     }
-    pub fn depth_enabled(self) -> bool {
+    #[must_use]
+    pub const fn depth_enabled(self) -> bool {
         self.0.depth_enabled
     }
-    pub fn ref_layer_texture_count(self) -> u32 {
+    #[must_use]
+    pub const fn ref_layer_texture_count(self) -> u32 {
         self.0.ref_layer_texture_count
     }
 }

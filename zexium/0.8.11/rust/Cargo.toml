@@ -5,6 +5,9 @@ edition = "2024"
 description = "Official all-in-one SDK for Zexium plugin development (Objects, Effects, Easing, Expressions, Extensions)"
 license = "GPL-3.0"
 authors = ["Zexium Core Team"]
+repository.workspace = true
+keywords.workspace = true
+categories.workspace = true
 
 [dependencies]
 zexium-shared-abi = { path = "../../../../crates/api/abi" }

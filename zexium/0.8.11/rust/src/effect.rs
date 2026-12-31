@@ -28,6 +28,7 @@ pub struct EffectMetaBuilder {
 }
 
 impl EffectMetaBuilder {
+    #[must_use]
     pub const fn new(
         id: &'static str,
         name: &'static str,
@@ -49,26 +50,32 @@ impl EffectMetaBuilder {
         }
     }
 
+    #[must_use]
     pub const fn author(mut self, value: &'static str) -> Self {
         self.author = StrRef::from_str(value);
         self
     }
+    #[must_use]
     pub const fn description(mut self, value: &'static str) -> Self {
         self.description = StrRef::from_str(value);
         self
     }
+    #[must_use]
     pub const fn uuid(mut self, value: &'static str) -> Self {
         self.uuid = StrRef::from_str(value);
         self
     }
+    #[must_use]
     pub const fn dummy(mut self, value: bool) -> Self {
         self.is_dummy = value as u8;
         self
     }
+    #[must_use]
     pub const fn use_composition_camera(mut self, value: bool) -> Self {
         self.use_composition_camera = value as u8;
         self
     }
+    #[must_use]
     pub const fn build(self) -> EffectMeta {
         EffectMeta {
             id: StrRef::from_str(self.id),
@@ -133,16 +140,19 @@ impl EffectVTableBuilder {
             setup_accelerator: None,
         }
     }
+    #[must_use]
     pub const fn requires_texture_param(mut self, f: unsafe extern "C" fn() -> u32) -> Self {
         self.requires_texture_param = Some(f);
         self
     }
+    #[must_use]
     pub const fn vertex_slang(mut self, f: unsafe extern "C" fn() -> SlangSource) -> Self {
         self.vertex_slang = Some(f);
         self
     }
-    /// Adds a compute Slang pass. The host uses `cs_main`, RGBA8Unorm storage
+    /// Adds a compute Slang pass. The host uses `cs_main`, `RGBA8Unorm` storage
     /// targets first, sampled textures next, and the uniform buffer last.
+    #[must_use]
     pub const fn compute(
         mut self,
         slang: unsafe extern "C" fn() -> SlangSource,
@@ -154,7 +164,8 @@ impl EffectVTableBuilder {
     }
     /// Adds a custom render callback. Host pixel passes use `vs_main` and
     /// `fs_main` with bindings 0/1=input texture/sampler, 2=uniform bytes,
-    /// and 3/4=auxiliary texture/sampler. Targets may be Named/Temp/Cache RGBA8Unorm or the current Framebuffer; CPU resource data is RGBA8.
+    /// and 3/4=auxiliary texture/sampler. Targets may be Named/Temp/Cache `RGBA8Unorm` or the current Framebuffer; CPU resource data is RGBA8.
+    #[must_use]
     pub const fn custom_render(
         mut self,
         f: unsafe extern "C" fn(*const EffectRenderContext, *const f32, u32) -> u32,
@@ -162,6 +173,7 @@ impl EffectVTableBuilder {
         self.custom_render = Some(f);
         self
     }
+    #[must_use]
     pub const fn calc_roi(
         mut self,
         f: unsafe extern "C" fn(Roi, *const f32, u32, i64, f32, f32) -> Roi,
@@ -169,6 +181,7 @@ impl EffectVTableBuilder {
         self.calc_roi = Some(f);
         self
     }
+    #[must_use]
     pub const fn is_need_render_frame(
         mut self,
         f: unsafe extern "C" fn(*const f32, u32, i64) -> u32,
@@ -176,22 +189,27 @@ impl EffectVTableBuilder {
         self.is_need_render_frame = Some(f);
         self
     }
+    #[must_use]
     pub const fn audio(mut self, table: &'static AudioVTable) -> Self {
         self.audio = Some(table);
         self
     }
+    #[must_use]
     pub const fn placement(mut self, f: PlacementFn) -> Self {
         self.placement = Some(f);
         self
     }
+    #[must_use]
     pub const fn on_property_edited(mut self, f: unsafe extern "C" fn(*const f32, u32)) -> Self {
         self.on_property_edited = Some(f);
         self
     }
+    #[must_use]
     pub const fn on_property_restored(mut self, f: unsafe extern "C" fn(*const f32, u32)) -> Self {
         self.on_property_restored = Some(f);
         self
     }
+    #[must_use]
     pub const fn poll_writeback(
         mut self,
         f: unsafe extern "C" fn(*mut PropertyWriteback, u32) -> u32,
@@ -199,6 +217,7 @@ impl EffectVTableBuilder {
         self.poll_writeback = Some(f);
         self
     }
+    #[must_use]
     pub const fn setup_accelerator(
         mut self,
         f: unsafe extern "C" fn(*const AcceleratorHandleV2) -> u32,
@@ -206,6 +225,7 @@ impl EffectVTableBuilder {
         self.setup_accelerator = Some(f);
         self
     }
+    #[must_use]
     pub const fn build(self) -> EffectVTable {
         EffectVTable {
             meta: self.meta,
@@ -239,7 +259,8 @@ impl<'a> EffectParams<'a> {
     /// # Safety
     /// For nonzero `count`, `ptr` must address `count` initialized `f32` values
     /// that remain valid for the returned borrow.
-    pub unsafe fn from_raw(ptr: *const f32, count: u32) -> Option<Self> {
+    #[must_use]
+    pub const unsafe fn from_raw(ptr: *const f32, count: u32) -> Option<Self> {
         if count == 0 {
             return Some(Self(&[]));
         }
@@ -250,16 +271,20 @@ impl<'a> EffectParams<'a> {
             core::slice::from_raw_parts(ptr, count as usize)
         }))
     }
-    pub fn as_slice(self) -> &'a [f32] {
+    #[must_use]
+    pub const fn as_slice(self) -> &'a [f32] {
         self.0
     }
+    #[must_use]
     pub fn get(self, index: usize) -> Option<f32> {
         self.0.get(index).copied()
     }
-    pub fn len(self) -> usize {
+    #[must_use]
+    pub const fn len(self) -> usize {
         self.0.len()
     }
-    pub fn is_empty(self) -> bool {
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
         self.0.is_empty()
     }
 }
@@ -294,6 +319,7 @@ impl<'a> EffectRenderApi<'a> {
         unsafe { ctx.as_ref() }.map(Self)
     }
 
+    #[must_use]
     pub fn cache(self) -> Option<EffectCache<'a>> {
         let handle = unsafe { self.0.cache.as_ref() }?;
         Some(EffectCache {
@@ -302,6 +328,9 @@ impl<'a> EffectRenderApi<'a> {
         })
     }
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     pub fn exec_pixelshader(
         self,
         data: &[u8],
@@ -329,6 +358,9 @@ impl<'a> EffectRenderApi<'a> {
         }
     }
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     pub fn exec_computeshader(
         self,
         data: &[u8],
@@ -361,9 +393,13 @@ impl<'a> EffectRenderApi<'a> {
         }
     }
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     pub fn resource_size(self, resource: ResourceRef) -> Result<[u32; 2], RenderError> {
         let (mut width, mut height) = (0, 0);
-        let status = unsafe { (self.0.get_resource_size)(resource, &mut width, &mut height) };
+        let status =
+            unsafe { (self.0.get_resource_size)(resource, &raw mut width, &raw mut height) };
         if status == 0 {
             Ok([width, height])
         } else {
@@ -371,6 +407,9 @@ impl<'a> EffectRenderApi<'a> {
         }
     }
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     pub fn get_resource_data(
         self,
         resource: ResourceRef,
@@ -390,6 +429,9 @@ impl<'a> EffectRenderApi<'a> {
         }
     }
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     pub fn set_resource_data(
         self,
         resource: ResourceRef,
@@ -408,6 +450,9 @@ impl<'a> EffectRenderApi<'a> {
         }
     }
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     pub fn release_resource(self, resource: ResourceRef) -> Result<(), RenderError> {
         let status = unsafe { (self.0.release_resource)(resource) };
         if status == 0 {
@@ -450,9 +495,11 @@ pub struct EffectCache<'a> {
 }
 
 impl EffectCache<'_> {
+    #[must_use]
     pub fn get_image(&self, name: &str) -> CacheImageRef {
         unsafe { (self.handle.get_image)(self.identifier, borrowed_str_ref(name)) }
     }
+    #[must_use]
     pub fn create_image(&self, name: &str, width: u32, height: u32) -> CacheImageRef {
         unsafe {
             (self.handle.create_image)(self.identifier, borrowed_str_ref(name), width, height)
@@ -463,7 +510,7 @@ impl EffectCache<'_> {
     }
 }
 
-fn borrowed_str_ref(value: &str) -> StrRef {
+const fn borrowed_str_ref(value: &str) -> StrRef {
     StrRef {
         ptr: value.as_ptr(),
         len: value.len(),

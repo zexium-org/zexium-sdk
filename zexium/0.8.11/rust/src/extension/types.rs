@@ -86,10 +86,10 @@ impl Rect {
     }
 
     #[must_use]
-    pub fn center(&self) -> Pos2 {
+    pub const fn center(&self) -> Pos2 {
         Pos2 {
-            x: (self.min.x + self.max.x) * 0.5,
-            y: (self.min.y + self.max.y) * 0.5,
+            x: f32::midpoint(self.min.x, self.max.x),
+            y: f32::midpoint(self.min.y, self.max.y),
         }
     }
 }
@@ -125,29 +125,31 @@ pub struct PreviewOverlayContext<'a> {
 }
 
 impl PreviewOverlayContext<'_> {
+    #[must_use]
     pub fn scene_to_screen_pos(&self, scene_x: f32, scene_y: f32) -> Pos2 {
-        let sw = self.scene_resolution[0] as f32;
-        let sh = self.scene_resolution[1] as f32;
+        let sw = zexium_shared_abi::num::real_u32(self.scene_resolution[0]);
+        let sh = zexium_shared_abi::num::real_u32(self.scene_resolution[1]);
         if sw == 0.0 || sh == 0.0 {
             return self.viewport_rect.center();
         }
-        let norm_x = (scene_x + sw * 0.5) / sw;
-        let norm_y = (scene_y + sh * 0.5) / sh;
+        let norm_x = sw.mul_add(0.5, scene_x) / sw;
+        let norm_y = sh.mul_add(0.5, scene_y) / sh;
         Pos2 {
-            x: self.viewport_rect.min.x + norm_x * self.viewport_rect.width(),
-            y: self.viewport_rect.min.y + norm_y * self.viewport_rect.height(),
+            x: norm_x.mul_add(self.viewport_rect.width(), self.viewport_rect.min.x),
+            y: norm_y.mul_add(self.viewport_rect.height(), self.viewport_rect.min.y),
         }
     }
 
+    #[must_use]
     pub fn screen_to_scene_pos(&self, screen_pos: Pos2) -> (f32, f32) {
-        let sw = self.scene_resolution[0] as f32;
-        let sh = self.scene_resolution[1] as f32;
+        let sw = zexium_shared_abi::num::real_u32(self.scene_resolution[0]);
+        let sh = zexium_shared_abi::num::real_u32(self.scene_resolution[1]);
         if self.viewport_rect.width() == 0.0 || self.viewport_rect.height() == 0.0 {
             return (0.0, 0.0);
         }
         let norm_x = (screen_pos.x - self.viewport_rect.min.x) / self.viewport_rect.width();
         let norm_y = (screen_pos.y - self.viewport_rect.min.y) / self.viewport_rect.height();
-        (norm_x * sw - sw * 0.5, norm_y * sh - sh * 0.5)
+        (sw.mul_add(-0.5, norm_x * sw), sh.mul_add(-0.5, norm_y * sh))
     }
 }
 
@@ -222,24 +224,30 @@ pub struct ProjectStorage {
 }
 
 impl ProjectStorage {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
+    #[must_use]
     pub fn get_string(&self, key: &str) -> Option<&str> {
-        self.strings.get(key).map(|s| s.as_str())
+        self.strings.get(key).map(std::string::String::as_str)
     }
 
     pub fn set_string(&mut self, key: impl Into<String>, value: impl Into<String>) {
         self.strings.insert(key.into(), value.into());
     }
 
+    #[must_use]
     pub fn get_json<T: for<'de> Deserialize<'de>>(&self, key: &str) -> Option<T> {
         self.json_blobs
             .get(key)
             .and_then(|v| serde_json::from_value(v.clone()).ok())
     }
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     pub fn set_json<T: Serialize>(
         &mut self,
         key: impl Into<String>,
@@ -250,8 +258,9 @@ impl ProjectStorage {
         Ok(())
     }
 
+    #[must_use]
     pub fn get_bytes(&self, key: &str) -> Option<&[u8]> {
-        self.bytes.get(key).map(|v| v.as_slice())
+        self.bytes.get(key).map(std::vec::Vec::as_slice)
     }
 
     pub fn set_bytes(&mut self, key: impl Into<String>, bytes: &[u8]) {
@@ -333,6 +342,9 @@ pub trait EditSession {
     fn select_object(&mut self, id: usize, clear_others: bool);
     fn clear_selection(&mut self);
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn create_object(
         &mut self,
         stable_id: &str,
@@ -341,6 +353,9 @@ pub trait EditSession {
         duration: i32,
     ) -> Result<usize, String>;
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn create_text_object(
         &mut self,
         text: &str,
@@ -349,6 +364,9 @@ pub trait EditSession {
         duration: i32,
     ) -> Result<usize, String>;
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn create_media_object(
         &mut self,
         file_path: &str,
@@ -357,17 +375,35 @@ pub trait EditSession {
         duration: Option<i32>,
     ) -> Result<usize, String>;
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn move_object(
         &mut self,
         id: usize,
         new_layer: i32,
         new_start_frame: i32,
     ) -> Result<(), String>;
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn resize_object(&mut self, id: usize, new_duration: i32) -> Result<(), String>;
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn delete_object(&mut self, id: usize) -> Result<(), String>;
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn add_effect(&mut self, object_id: usize, effect_id: &str) -> Result<usize, String>;
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn remove_effect(&mut self, object_id: usize, effect_idx: usize) -> Result<(), String>;
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn set_effect_enabled(
         &mut self,
         object_id: usize,
@@ -375,6 +411,9 @@ pub trait EditSession {
         enabled: bool,
     ) -> Result<(), String>;
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn set_param_float(
         &mut self,
         object_id: usize,
@@ -383,6 +422,9 @@ pub trait EditSession {
         value: f32,
     ) -> Result<(), String>;
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn set_param_string(
         &mut self,
         object_id: usize,
@@ -391,6 +433,9 @@ pub trait EditSession {
         value: &str,
     ) -> Result<(), String>;
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn create_scene(
         &mut self,
         name: &str,
@@ -398,6 +443,9 @@ pub trait EditSession {
         height: u32,
         fps: u32,
     ) -> Result<i32, String>;
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn switch_scene(&mut self, scene_id: i32) -> Result<(), String>;
 }
 
@@ -460,10 +508,16 @@ impl ExtensionContext<'_, '_> {
 pub trait ExtensionPlugin: Send + Sync {
     fn metadata(&self) -> ExtensionMetadata;
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn init(&mut self, ctx: &mut ExtensionContext) -> Result<(), String>;
 
     fn on_event(&mut self, _event: &ExtensionEvent, _ctx: &mut ExtensionContext) {}
 
+    /// # Errors
+    ///
+    /// ホストが操作を実行できない場合。
     fn on_command(&mut self, _command_id: &str, _ctx: &mut ExtensionContext) -> Result<(), String> {
         Ok(())
     }

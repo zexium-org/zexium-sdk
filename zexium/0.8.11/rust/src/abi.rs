@@ -6,25 +6,28 @@ pub use zexium_shared_abi::{
     ResourceKind, ResourceRef, Roi, ShaderStage, SlangSource, StrRef, split_enum_options,
 };
 
-/// Helper function to create a static StrRef from a string literal.
-#[inline(always)]
+/// Helper function to create a static `StrRef` from a string literal.
+#[inline]
+#[must_use]
 pub const fn str_ref(s: &'static str) -> StrRef {
     StrRef::from_str(s)
 }
 
-/// Helper function to create an empty StrRef.
-#[inline(always)]
+/// Helper function to create an empty `StrRef`.
+#[inline]
+#[must_use]
 pub const fn empty_str_ref() -> StrRef {
     StrRef::empty()
 }
 
-/// Helper function to create an FfiSlice from a static slice.
-#[inline(always)]
+/// Helper function to create an `FfiSlice` from a static slice.
+#[inline]
 pub const fn ffi_slice<T>(items: &'static [T]) -> FfiSlice<T> {
     FfiSlice::from_static(items)
 }
 
 /// Builds a floating-point parameter schema entry.
+#[must_use]
 pub const fn float_param(
     key: &'static str,
     label: &'static str,
@@ -46,6 +49,7 @@ pub const fn float_param(
 }
 
 /// Builds a boolean parameter schema entry.
+#[must_use]
 pub const fn bool_param(key: &'static str, label: &'static str, default: bool) -> ParamSchema {
     ParamSchema {
         key: str_ref(key),
@@ -60,11 +64,12 @@ pub const fn bool_param(key: &'static str, label: &'static str, default: bool) -
 }
 
 /// Builds an enum schema entry. `options` is a NUL-separated list.
+#[must_use]
 pub const fn enum_param(
     key: &'static str,
     label: &'static str,
     options: StrRef,
-    default_index: u32,
+    default_index: f32,
 ) -> ParamSchema {
     ParamSchema {
         key: str_ref(key),
@@ -73,12 +78,13 @@ pub const fn enum_param(
         min: 0.0,
         max: 0.0,
         step: 1.0,
-        default_float: default_index as f32,
+        default_float: default_index,
         enum_options: options,
     }
 }
 
 /// Builds a normalized color parameter schema entry.
+#[must_use]
 pub const fn color_param(key: &'static str, label: &'static str) -> ParamSchema {
     ParamSchema {
         key: str_ref(key),
@@ -93,6 +99,7 @@ pub const fn color_param(key: &'static str, label: &'static str) -> ParamSchema 
 }
 
 /// Builds a text parameter schema entry.
+#[must_use]
 pub const fn text_param(key: &'static str, label: &'static str) -> ParamSchema {
     ParamSchema {
         key: str_ref(key),
@@ -107,6 +114,7 @@ pub const fn text_param(key: &'static str, label: &'static str) -> ParamSchema {
 }
 
 /// Builds a file or folder parameter schema entry.
+#[must_use]
 pub const fn path_param(key: &'static str, label: &'static str, folder: bool) -> ParamSchema {
     ParamSchema {
         key: str_ref(key),
@@ -143,7 +151,8 @@ macro_rules! __enum_options_join {
 }
 
 /// Builds a schema entry for any ABI parameter kind, including host-specific marker kinds.
-#[allow(clippy::too_many_arguments)]
+#[expect(clippy::too_many_arguments)]
+#[must_use]
 pub const fn param_schema(
     key: &'static str,
     label: &'static str,
@@ -167,6 +176,7 @@ pub const fn param_schema(
 }
 
 /// Builds a per-layer boolean section parameter.
+#[must_use]
 pub const fn check_section_param(
     key: &'static str,
     label: &'static str,
